@@ -9,6 +9,7 @@ import { Goal } from "@/types";
 import GoalForm from "@/components/GoalForm";
 import GoalCard from "@/components/GoalCard";
 import countDone from "@/lib/countDone";
+import GoalHelp from "./GoalHelp";
 
 // goals
 // owner: Bryan A
@@ -22,6 +23,10 @@ const Box = styled.section`
 `;
 
 const Note = styled.p`
+    margin-top: 10px;
+`;
+
+const Points = styled.div`
     margin-top: 10px;
 `;
 
@@ -66,7 +71,7 @@ export default function Goals() {
         <Box>
             <h2>Goals</h2>
             {/* Check if user is sign in and show points*/}
-            {uid !== "" && <Note>You have {points} points</Note>}
+            {uid !== "" && <Points>You have {points} points <GoalHelp /></Points>}
             {/* Check if user is sign in */}
             {uid === "" ? (
                 <Note>sign in to set goals.</Note>
