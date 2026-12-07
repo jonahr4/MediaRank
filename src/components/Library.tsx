@@ -80,12 +80,12 @@ const TypePill = styled.span`
   text-transform: uppercase;
 `;
 
-const StatusPill = styled.span`
+const StatusSelect = styled.select`
   background-color: white;
   color: #5a6fa8;
   border: 1px solid #5a6fa8;
-  padding: 4px 10px;
   border-radius: 999px;
+  padding: 4px 10px;
   font-size: 13px;
 `;
 
@@ -106,19 +106,23 @@ function statusText(type: string, status: string): string {
     if (type === "game") return "Playing";
     return "Watching";
   }
-  return "Done";
+  if (type === "book") return "Read";
+  if (type === "game") return "Played";
+  return "Watched";
 }
 
 export default function Library() {
   const [uid, setUid] = useState("");
   const [items, setItems] = useState<MediaItem[]>([]);
   const [note, setNote] = useState("");
+  const [confirmingId, setConfirmingId] = useState("");
 
   useEffect(() => {
     const auth = getAuth(getFirebaseApp());
     return onAuthStateChanged(auth, (user) => {
       if (!user) {
         setUid("");
+        setConfirmingId("");
         return;
       }
       setUid(user.uid);
@@ -130,7 +134,7 @@ export default function Library() {
     if (uid === "") {
       return;
     }
-    fetch("/api/library?userId=" + encodeURIComponent(uid))
+    fetch("/api/library?userId=" + uid)
       .then((res) => res.json())
       .then((data) => {
         if (data.error) {
@@ -145,17 +149,11 @@ export default function Library() {
       });
   }, [uid]);
 
-  // removes one row, then drops it from the list.
-  function removeItem(id: string) {
-    if (!window.confirm("Delete this item from your library?")) {
-      return;
-    }
+  // sets one row's status, then updates it in the list.
+  function updateStatus(id: string, status: string) {
     fetch(
-      "/api/library?id=" +
-        encodeURIComponent(id) +
-        "&userId=" +
-        encodeURIComponent(uid),
-      { method: "DELETE" },
+      "/api/library?id=" + id + "&userId=" + uid + "&status=" + status,
+      { method: "PATCH" },
     )
       .then((res) => res.json())
       .then((data) => {
@@ -163,7 +161,41 @@ export default function Library() {
           setNote(data.error);
           return;
         }
-        setItems((current) => current.filter((item) => item.id !== id));
+        setItems((current) => {
+          const next: MediaItem[] = [];
+          for (let i = 0; i < current.length; i++) {
+            if (current[i].id === id) {
+              next.push({ ...current[i], status: status });
+            } else {
+              next.push(current[i]);
+            }
+          }
+          return next;
+        });
+      })
+      .catch(() => {
+        setNote("could not update item");
+      });
+  }
+
+  // removes one row, then drops it from the list.
+  function removeItem(id: string) {
+    fetch("/api/library?id=" + id + "&userId=" + uid, { method: "DELETE" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.error) {
+          setNote(data.error);
+          return;
+        }
+        setItems((current) => {
+          const next: MediaItem[] = [];
+          for (let i = 0; i < current.length; i++) {
+            if (current[i].id !== id) {
+              next.push(current[i]);
+            }
+          }
+          return next;
+        });
       })
       .catch(() => {
         setNote("could not delete item");
@@ -204,14 +236,37 @@ export default function Library() {
             <Title>{item.title}</Title>
             <Pills>
               <TypePill>{item.type}</TypePill>
-              <StatusPill>{statusText(item.type, item.status)}</StatusPill>
+              <StatusSelect
+                value={item.status}
+                onChange={(e) => updateStatus(item.id, e.target.value)}
+              >
+                <option value="want">
+                  {statusText(item.type, "want")}
+                </option>
+                <option value="doing">
+                  {statusText(item.type, "doing")}
+                </option>
+                <option value="done">
+                  {statusText(item.type, "done")}
+                </option>
+              </StatusSelect>
             </Pills>
             <RankLine>
               {item.rank === 0 ? "Not ranked yet" : "Rank " + item.rank}
             </RankLine>
           </Content>
-          <DeleteButton type="button" onClick={() => removeItem(item.id)}>
-            Delete
+          <DeleteButton
+            type="button"
+            onClick={() => {
+              if (confirmingId === item.id) {
+                setConfirmingId("");
+                removeItem(item.id);
+              } else {
+                setConfirmingId(item.id);
+              }
+            }}
+          >
+            {confirmingId === item.id ? "Sure?" : "Delete"}
           </DeleteButton>
         </Item>
       ))}
