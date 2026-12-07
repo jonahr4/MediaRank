@@ -1,4 +1,5 @@
 import React from "react";
+import Footer from "@/components/Footer";
 import GlobalStyle from "@/components/GlobalStyle";
 import Header from "@/components/Header";
 import Nav from "@/components/Nav";
@@ -14,7 +15,8 @@ export default function RootLayout({
         <GlobalStyle />
         <Header />
         <Nav />
-        {children}
+        <main>{children}</main>
+        <Footer />
       </body>
     </html>
   );

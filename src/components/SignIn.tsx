@@ -24,9 +24,11 @@ const Row = styled.div`
 
 const AuthButton = styled.button`
     background-color: white;
-    color: #222222;
+    color: #3e4d73;
     border: none;
-    padding: 8px 12px;
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-weight: bold;
 `;
 
 export default function SignIn() {

@@ -39,7 +39,7 @@ export default async function searchPoster(
   const rows = Array.isArray(json.results) ? json.results : [];
   const hits: PosterHit[] = [];
 
-  for (let i = 0; i < rows.length && hits.length < 5; i++) {
+  for (let i = 0; i < rows.length && hits.length < 12; i++) {
     const row = rows[i];
     const name = type === "tv" ? row.name : row.title;
     if (!name) {

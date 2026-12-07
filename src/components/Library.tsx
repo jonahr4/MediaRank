@@ -14,10 +14,13 @@ import { MediaItem } from "@/types";
 // planned dates belong on the calendar, goals belong on the goals page.
 
 const Box = styled.section`
-  width: 80vw;
-  margin: 24px auto;
-  background-color: #d7e3f8;
-  padding: 16px;
+  width: 90%;
+  max-width: 860px;
+  margin: 24px auto 40px;
+  background-color: white;
+  border: 1px solid #c5cfe8;
+  border-radius: 18px;
+  padding: 18px;
 `;
 
 const Line = styled.p`
@@ -30,16 +33,17 @@ const Item = styled.div`
   align-items: flex-start;
   margin-top: 12px;
   padding: 16px;
-  background-color: white;
-  border: 1px solid #5a6fa8;
-  border-radius: 8px;
+  background-color: #f7f8fb;
+  border: 1px solid #c5cfe8;
+  border-radius: 14px;
 `;
 
 const Poster = styled.img`
   width: 60px;
   height: 90px;
   object-fit: cover;
-  background-color: #cccccc;
+  border-radius: 10px;
+  background-color: #d5dbe8;
 `;
 
 const Content = styled.div`

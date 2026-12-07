@@ -9,10 +9,13 @@ import styled from "styled-components";
 // showing a real month grid can be plain divs, we dont need a calendar library.
 
 const Box = styled.section`
-    width: 80vw;
-    margin: 28px auto;
-    background-color: #e7e7e7;
-    padding: 16px;
+    width: 90%;
+    max-width: 860px;
+    margin: 24px auto 40px;
+    background-color: white;
+    border: 1px solid #c5cfe8;
+    border-radius: 18px;
+    padding: 18px;
 `;
 
 const Line = styled.p`

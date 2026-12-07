@@ -27,9 +27,9 @@ const Box = styled.div`
     margin: 8px 0 0 0;
     width: 280px;
     padding: 16px;
-    border: none;
-    border-radius: 8px;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+    background-color: white;
+    color: #222222;
+    border: 1px solid #c5cfe8;
 `;
 
 const Line = styled.p`

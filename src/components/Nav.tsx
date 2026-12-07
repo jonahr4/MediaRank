@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styled, { ThemeProvider } from "styled-components";
 
-// tabs for the 5 features. active one turns yellow, same idea as mp-4
+// tabs sit in the middle as pills. the open one is filled in
 // owner: shared setup
 
 const links = [
@@ -16,16 +16,21 @@ const links = [
 ];
 
 const Bar = styled.nav`
-    background-color: #5a6fa8;
     display: flex;
+    justify-content: center;
     flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px 12px 6px;
 `;
 
 const StyledLink = styled(Link)`
-    color: ${(props) => ((props.theme as { isActive: boolean }).isActive ? "yellow" : "#ffffff")};
-    text-decoration: ${(props) => ((props.theme as { isActive: boolean }).isActive ? "underline" : "none")};
-    padding: 12px 18px;
-    font-size: calc(14px + 0.4vw);
+    color: ${(props) => ((props.theme as { isActive: boolean }).isActive ? "white" : "#3e4d73")};
+    background-color: ${(props) => ((props.theme as { isActive: boolean }).isActive ? "#5a6fa8" : "white")};
+    border: 1px solid ${(props) => ((props.theme as { isActive: boolean }).isActive ? "#5a6fa8" : "#c5cfe8")};
+    border-radius: 999px;
+    text-decoration: none;
+    padding: 8px 16px;
+    font-size: 15px;
 `;
 
 export default function Nav() {

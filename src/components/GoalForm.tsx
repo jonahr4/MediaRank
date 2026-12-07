@@ -20,9 +20,9 @@ const Form = styled.form`
     gap: 10px;
     margin-top: 12px;
     padding: 16px 20px;
-    background-color: white;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background-color: #f7f8fb;
+    border: 1px solid #c5cfe8;
+    border-radius: 18px;
     font-size: 18px;
 `;
 
@@ -64,7 +64,7 @@ const Button = styled.button`
     background-color: #5a6fa8;
     color: white;
     border: none;
-    border-radius: 8px;
+    border-radius: 20px;
     padding: 10px 20px;
     font-size: 16px;
     font-weight: bold;

@@ -7,23 +7,33 @@ import SignIn from "@/components/SignIn";
 // owner: shared setup
 
 const Head = styled.header`
-    background-color: #667db8;
+    background-color: #3e4d73;
     color: #ffffff;
-    padding: 12px 1%;
+    padding: 16px 4% 18px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+`;
+
+const Side = styled.div`
+    flex: 1;
+    display: flex;
+    justify-content: flex-end;
 `;
 
 const Title = styled.h1`
-    font-size: calc(16px + 1vw);
+    flex: 1;
+    text-align: center;
+    font-size: calc(18px + 0.6vw);
 `;
 
 export default function Header() {
     return (
         <Head>
+            <Side />
             <Title>MediaRank</Title>
-            <SignIn />
+            <Side>
+                <SignIn />
+            </Side>
         </Head>
     );
 }

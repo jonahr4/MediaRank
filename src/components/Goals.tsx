@@ -16,9 +16,12 @@ import GoalHelp from "./GoalHelp";
 // parent comp for goal page, shows user goals. GoalForm adds a goal while Goal Card shows one
 
 const Box = styled.section`
-    width: 78vw;
-    margin: 24px auto;
-    background-color: #d7e3f8;
+    width: 90%;
+    max-width: 860px;
+    margin: 24px auto 40px;
+    background-color: white;
+    border: 1px solid #c5cfe8;
+    border-radius: 18px;
     padding: 18px;
 `;
 

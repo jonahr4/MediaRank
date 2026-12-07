@@ -10,11 +10,13 @@ import styled from "styled-components";
 // a swipe ui is optional. two buttons is enough.
 
 const Box = styled.section`
-  width: 80vw;
-  margin: 24px auto;
-  padding: 16px;
+  width: 90%;
+  max-width: 860px;
+  margin: 24px auto 40px;
+  padding: 18px;
   background-color: white;
-  border: 3px solid gray;
+  border: 1px solid #c5cfe8;
+  border-radius: 18px;
 `;
 
 const Row = styled.div`
@@ -26,8 +28,9 @@ const Row = styled.div`
 const Choice = styled.button`
   flex: 1;
   padding: 28px 8px;
-  background-color: #d7e3f8;
-  border: 2px solid #5a6fa8;
+  background-color: #f7f8fb;
+  border: 1px solid #c5cfe8;
+  border-radius: 16px;
   font-size: 16px;
 `;
 

@@ -13,15 +13,19 @@ type Props = {
 }
 
 const Card = styled.div`
-    background-color: white;
+    background-color: #f7f8fb;
+    border: 1px solid #c5cfe8;
+    border-radius: 14px;
     padding: 12px;
     margin-top: 10px;
 `;
 
 const Track = styled.div`
     background-color: #e0e0e0;
+    border-radius: 8px;
     height: 10px;
     margin: 8px 0;
+    overflow: hidden;
 `;
 
 const Fill = styled.div<{ $percent: number }>`
