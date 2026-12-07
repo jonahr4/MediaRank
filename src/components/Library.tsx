@@ -3,7 +3,7 @@
 import styled from "styled-components";
 
 // library
-// owner: unassigned
+// owner: Ayoub Yassine
 // this page should list everything in the media collection.
 // call getAllMedia() from the page (server) and pass the array in as props.
 // show title, type, status, and rank. the rank number comes from the rank page.
