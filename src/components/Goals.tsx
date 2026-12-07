@@ -8,6 +8,7 @@ import getAllGoals from "@/lib/getAllGoals";
 import { Goal } from "@/types";
 import GoalForm from "@/components/GoalForm";
 import GoalCard from "@/components/GoalCard";
+import countDone from "@/lib/countDone";
 
 // goals
 // owner: Bryan A
@@ -28,12 +29,17 @@ export default function Goals() {
     const [uid, setUid] = useState("");
     const [goals, setGoals] = useState<Goal[]>([]);
     const [note, setNote] = useState("");
+    // object of finished content
+    const [done, setDone] = useState<Record<string, number>>({});
 
-    // gets users goals from mongo and populates state
+    // gets users goals and counts from mongo and populates state
     function loadGoals(id: string) {
         getAllGoals(id)
             .then((list) => setGoals(list))
             .catch(() => setNote("could not load goals"));
+        countDone(id)
+            .then((counts) => setDone(counts))
+            .catch(() => setNote("could not load progress"));
     }
 
     //on load we watch to see if the user has changed
@@ -43,6 +49,7 @@ export default function Goals() {
             if (!user) {
                 setUid("");
                 setGoals([]);
+                setDone({});
                 return;
             }
             setUid(user.uid);
@@ -50,9 +57,16 @@ export default function Goals() {
         });
     }, []);
 
+    // a finished goal will be worth 10 times the target so bigger goals earn more
+    const points = goals
+        .filter((goal) => (done[goal.type] ?? 0) >= goal.target)
+        .reduce((total, goal) => total + goal.target * 10, 0);
+
     return (
         <Box>
             <h2>Goals</h2>
+            {/* Check if user is sign in and show points*/}
+            {uid !== "" && <Note>You have {points} points</Note>}
             {/* Check if user is sign in */}
             {uid === "" ? (
                 <Note>sign in to set goals.</Note>
@@ -64,7 +78,7 @@ export default function Goals() {
 
             {/* Loop through loaded goals and show each on in a card */}
             {goals.map((goal) => (
-                <GoalCard key={goal.id} goal={goal} />
+                <GoalCard key={goal.id} goal={goal} done={done[goal.type] ?? 0} />
             ))}
         </Box>
     );
