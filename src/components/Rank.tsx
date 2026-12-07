@@ -5,6 +5,7 @@ import styled from "styled-components";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import getFirebaseApp from "@/lib/firebase";
 import saveRanks from "@/lib/saveRanks";
+import tidyRanks from "@/lib/tidyRanks";
 import { MediaItem } from "@/types";
 
 // rank
@@ -15,6 +16,7 @@ import { MediaItem } from "@/types";
 // it uses binary insertion, so each new title only needs a few swipes to find its spot.
 // after a title is placed, every ranked item gets renumbered 1..n and saved to mongo.
 // library reads that rank number (smaller = higher).
+// only titles marked "done" get ranked. you cannot rank what you have not finished.
 
 const TYPES = [
   { value: "movie", label: "Movies" },
@@ -174,17 +176,22 @@ const Plain = styled.button`
   font-size: 13px;
 `;
 
-// ranked items of one type in order, best first. rank 0 means not ranked.
+// finished titles of one type. only these can be ranked.
+function doneOfType(items: MediaItem[], type: string): MediaItem[] {
+  return items.filter((i) => i.type === type && i.status === "done");
+}
+
+// ranked done items of one type in order, best first. rank 0 means not ranked.
 function rankedList(items: MediaItem[], type: string): MediaItem[] {
-  return items
-    .filter((i) => i.type === type && i.rank > 0)
+  return doneOfType(items, type)
+    .filter((i) => i.rank > 0)
     .sort((a, b) => a.rank - b.rank);
 }
 
 // the first title of a type has nothing to compare against, so it just becomes #1.
 // returns the list with that change and saves it.
 function seed(list: MediaItem[], type: string, uid: string): MediaItem[] {
-  const ofType = list.filter((i) => i.type === type);
+  const ofType = doneOfType(list, type);
   if (ofType.length === 0 || ofType.some((i) => i.rank > 0)) {
     return list;
   }
@@ -228,7 +235,10 @@ export default function Rank() {
     if (uid === "") {
       return;
     }
-    fetch("/api/library?userId=" + encodeURIComponent(uid))
+    // clear stray ranks first (old rows, or items no longer done), then load
+    tidyRanks(uid)
+      .catch(() => "")
+      .then(() => fetch("/api/library?userId=" + encodeURIComponent(uid)))
       .then((res) => res.json())
       .then((data) => {
         if (data.error) {
@@ -243,7 +253,8 @@ export default function Rank() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
-  const pool = items.filter((i) => i.type === type);
+  const allOfType = items.filter((i) => i.type === type);
+  const pool = doneOfType(items, type);
   const ranked = rankedList(items, type);
   const unranked = pool.filter((i) => i.rank === 0);
   const current = unranked.length > 0 ? unranked[0] : null;
@@ -406,22 +417,29 @@ export default function Rank() {
             $active={t.value === type}
             onClick={() => pickType(t.value)}
           >
-            {t.label} ({items.filter((i) => i.type === t.value).length})
+            {t.label} ({doneOfType(items, t.value).length})
           </Tab>
         ))}
       </Tabs>
 
-      {!loading && pool.length === 0 && (
+      {!loading && allOfType.length === 0 && (
         <Note>
           no {typeLabel.toLowerCase()} in your library yet. add some on Discover first.
+        </Note>
+      )}
+
+      {!loading && allOfType.length > 0 && pool.length === 0 && (
+        <Note>
+          only finished titles can be ranked. mark some {typeLabel.toLowerCase()} as
+          done in the Library first.
         </Note>
       )}
 
       {!loading && pool.length > 0 && !current && (
         <>
           <Note>
-            all your {typeLabel.toLowerCase()} are ranked ({ranked.length}). check the
-            Library to see the order, or add more on Discover.
+            all your finished {typeLabel.toLowerCase()} are ranked ({ranked.length}).
+            check the Library to see the order, or mark more as done.
           </Note>
           <Row>
             <Plain type="button" onClick={startOver}>
