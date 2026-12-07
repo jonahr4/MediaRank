@@ -3,8 +3,19 @@
 import getCollection, { MEDIA_COLLECTION } from "@/db";
 
 // returns "" if it saved, otherwise a short error
-// discover can call this after a search, or if someone just types a title
-export default async function addMedia(title: string, type: string): Promise<string> {
+// image, source, and externalId can be "" when someone just types a book or game
+export default async function addMedia(
+  title: string,
+  type: string,
+  image: string,
+  source: string,
+  externalId: string,
+  userId: string,
+): Promise<string> {
+  if (userId.trim() === "") {
+    return "sign in first";
+  }
+
   if (title.trim() === "") {
     return "title cant be empty";
   }
@@ -15,16 +26,29 @@ export default async function addMedia(title: string, type: string): Promise<str
 
   const media = await getCollection(MEDIA_COLLECTION);
 
+  // dont save the same tmdb id twice
+  if (externalId !== "") {
+    const existing = await media.findOne({
+      externalId: externalId,
+      type: type,
+      userId: userId,
+    });
+    if (existing) {
+      return "thats already in the library";
+    }
+  }
+
   const res = await media.insertOne({
-    title: title,
+    title: title.trim(),
     type: type,
-    source: "",
-    externalId: "",
-    image: "",
+    source: source,
+    externalId: externalId,
+    image: image,
     status: "want",
     rank: 0,
     plannedDate: "",
     notes: "",
+    userId: userId,
   });
 
   if (!res.acknowledged) {

@@ -18,6 +18,8 @@ export type MediaItem = {
   // calendar uses this. "" if they didnt pick a day. yyyy-mm-dd is fine
   plannedDate: string;
   notes: string;
+  // firebase uid. empty on the old sample row
+  userId: string;
 };
 
 export type Goal = {

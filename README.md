@@ -38,10 +38,11 @@ const item: MediaItem = {
   rank: 0,
   plannedDate: "",
   notes: "",
+  userId: "",
 };
 ```
 
-a book is the same thing with a different type. nothing else changes.
+a book is the same thing with a different type. nothing else changes. `userId` is the firebase uid of whoever saved it.
 
 ```ts
 const book: MediaItem = {
@@ -55,16 +56,17 @@ const book: MediaItem = {
   rank: 0,
   plannedDate: "",
   notes: "",
+  userId: "",
 };
 ```
 
 ## adding media
 
-`addMedia(title, type)` inserts one `MediaItem` into `media`. status starts as `"want"`, rank starts at `0`, and image starts as `""`. there is already one sample row in the collection, the Dune movie above.
+`addMedia(title, type, image, source, externalId, userId)` inserts one `MediaItem` into `media`. image, source, and externalId can be empty. status starts as `"want"` and rank starts at `0`. there is already one sample row in the collection, the Dune movie above.
 
 ## discover search
 
-discover is where you look something up and then save it. the search box is not hooked to an api yet. when it is, the result should become a `MediaItem` and then get inserted. a typed-in title can skip the api and still be saved.
+discover searches movies and shows through `/api/poster`, then you pick one and it is saved. a book or a game skips that and saves the title you typed, with an empty image.
 
 ```ts
 const found: MediaItem = {
@@ -78,12 +80,13 @@ const found: MediaItem = {
   rank: 0,
   plannedDate: "",
   notes: "",
+  userId: "",
 };
 ```
 
 ## poster / tmdb
 
-for a movie or a show, a server route should call tmdb and put the poster url on `image`. the api key stays in `.env.local`. books and games can leave `image` empty, or fill it from somewhere else later. `source` says where it came from, and `externalId` is that site's id.
+for a movie or a show, `/api/poster` calls tmdb and the add button stores that poster url on `image`. put `TMDB_API_KEY` in `.env.local` (a v3 key from themoviedb.org). books and games leave `image` empty. `source` is `"tmdb"` when the poster came from there, and `externalId` is that site's id.
 
 ```ts
 item.image = "https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg";
@@ -132,6 +135,6 @@ const finishedMovies = library.filter(
 );
 ```
 
-## auth (to-do)
+## auth
 
-authentication is not built yet. it is the next step. signing in would give each person their own media list and goals, instead of one shared database.
+sign in with Google from the header. that uses Firebase Auth, not a password we store. `addMedia` refuses to save if there is no uid, and it writes `userId` on the media document. `getAllMedia(userId)` only returns that person's rows. goals still need the same `userId` when that page is built. Google has to be enabled under Firebase Authentication or the popup fails.

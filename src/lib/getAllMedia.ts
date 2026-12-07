@@ -1,10 +1,10 @@
 import getCollection, { MEDIA_COLLECTION } from "@/db";
 import { MediaItem } from "@/types";
 
-// reads the whole library. library page and rank page can both call this
-export default async function getAllMedia(): Promise<MediaItem[]> {
+// pass the signed-in uid so one person does not see someone else's list
+export default async function getAllMedia(userId: string): Promise<MediaItem[]> {
   const media = await getCollection(MEDIA_COLLECTION);
-  const data = await media.find().toArray();
+  const data = await media.find({ userId: userId }).toArray();
 
   const items: MediaItem[] = data.map((item) => ({
     id: item._id.toHexString(),
@@ -17,6 +17,7 @@ export default async function getAllMedia(): Promise<MediaItem[]> {
     rank: item.rank,
     plannedDate: item.plannedDate,
     notes: item.notes,
+    userId: item.userId || "",
   }));
 
   return items;
