@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import styled from "styled-components";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import getFirebaseApp from "@/lib/firebase";
 import { MediaItem } from "@/types";
+import LibraryFilters, { filterItems } from "@/components/LibraryFilters";
+import RankBadge, { typeName } from "@/components/RankBadge";
 
 // library
 // owner: Ayoub Yassine
@@ -13,9 +14,9 @@ import { MediaItem } from "@/types";
 // call getAllMedia() from the page (server) and pass the array in as props.
 // show title, type, status, and rank. the rank number comes from the rank page.
 // planned dates belong on the calendar, goals belong on the goals page.
-// status + rank wiring (Nawaf): filter by status and type, only done items show a rank,
-// each type is its own ranked list (movies, then shows, then books),
-// and the list reloads after a status change or delete so rank numbers stay right.
+// status + rank wiring (Nawaf): the filter rows are LibraryFilters and the rank line is
+// RankBadge (both Nawaf). the list is grouped by type, since each type is its own
+// ranked list, and it reloads after a status change or delete so rank numbers stay right.
 
 const Box = styled.section`
   width: 90%;
@@ -93,31 +94,6 @@ const StatusSelect = styled.select`
   font-size: 13px;
 `;
 
-const RankLine = styled.p`
-  margin: 10px 0 0;
-  font-size: 14px;
-`;
-
-const Filters = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-`;
-
-const FilterButton = styled.button<{ $on: boolean }>`
-  background-color: ${(p) => (p.$on ? "#5a6fa8" : "white")};
-  color: ${(p) => (p.$on ? "white" : "#5a6fa8")};
-  border: 1px solid #5a6fa8;
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: 13px;
-`;
-
-const RankLink = styled(Link)`
-  color: #5a6fa8;
-`;
-
 const GroupTitle = styled.h3`
   margin: 20px 0 0;
   font-size: 16px;
@@ -125,27 +101,7 @@ const GroupTitle = styled.h3`
 `;
 
 // same order the rank page uses
-const TYPES = [
-  { value: "movie", label: "Movies" },
-  { value: "tv", label: "Shows" },
-  { value: "book", label: "Books" },
-];
-
-const TYPE_FILTERS = [{ value: "all", label: "All types" }, ...TYPES];
-
-const FILTERS = [
-  { value: "all", label: "All" },
-  { value: "want", label: "Want" },
-  { value: "doing", label: "In progress" },
-  { value: "done", label: "Done" },
-];
-
-// each type is ranked on its own, so the rank line says which list it is in
-function typeName(type: string): string {
-  if (type === "book") return "Books";
-  if (type === "tv") return "Shows";
-  return "Movies";
-}
+const TYPE_ORDER = ["movie", "tv", "book"];
 
 // want means saved to do later, doing means started, done means finished.
 function statusText(type: string, status: string): string {
@@ -267,8 +223,8 @@ export default function Library() {
   // grouped by type (movies, shows, books), since each type has its own 1..n.
   // inside a type: ranked items first, smaller rank number higher. 0 = not ranked.
   function typeOrder(type: string): number {
-    const i = TYPES.findIndex((t) => t.value === type);
-    return i === -1 ? TYPES.length : i;
+    const i = TYPE_ORDER.indexOf(type);
+    return i === -1 ? TYPE_ORDER.length : i;
   }
 
   const sorted = [...items].sort((a, b) => {
@@ -288,31 +244,7 @@ export default function Library() {
   });
 
   // hide the old list after sign-out. the fetch effect reloads it on sign-in.
-  function matchesStatus(item: MediaItem, value: string): boolean {
-    return value === "all" || item.status === value;
-  }
-
-  function matchesType(item: MediaItem, value: string): boolean {
-    return value === "all" || item.type === value;
-  }
-
-  const filtered = sorted.filter(
-    (item) => matchesStatus(item, filter) && matchesType(item, typeFilter),
-  );
-  const shown = uid === "" ? [] : filtered;
-
-  // each row of buttons counts inside whatever the other row has picked
-  function countOf(value: string): number {
-    return items.filter(
-      (item) => matchesStatus(item, value) && matchesType(item, typeFilter),
-    ).length;
-  }
-
-  function countOfType(value: string): number {
-    return items.filter(
-      (item) => matchesType(item, value) && matchesStatus(item, filter),
-    ).length;
-  }
+  const shown = uid === "" ? [] : filterItems(sorted, filter, typeFilter);
 
   return (
     <Box>
@@ -323,32 +255,13 @@ export default function Library() {
         <Line>nothing saved yet.</Line>
       )}
       {uid !== "" && items.length > 0 && (
-        <Filters>
-          {FILTERS.map((f) => (
-            <FilterButton
-              key={f.value}
-              type="button"
-              $on={filter === f.value}
-              onClick={() => setFilter(f.value)}
-            >
-              {f.label} ({countOf(f.value)})
-            </FilterButton>
-          ))}
-        </Filters>
-      )}
-      {uid !== "" && items.length > 0 && (
-        <Filters>
-          {TYPE_FILTERS.map((f) => (
-            <FilterButton
-              key={f.value}
-              type="button"
-              $on={typeFilter === f.value}
-              onClick={() => setTypeFilter(f.value)}
-            >
-              {f.label} ({countOfType(f.value)})
-            </FilterButton>
-          ))}
-        </Filters>
+        <LibraryFilters
+          items={items}
+          status={filter}
+          type={typeFilter}
+          onStatusChange={setFilter}
+          onTypeChange={setTypeFilter}
+        />
       )}
       {uid !== "" && items.length > 0 && shown.length === 0 && (
         <Line>nothing here yet.</Line>
@@ -381,17 +294,7 @@ export default function Library() {
                   </option>
                 </StatusSelect>
               </Pills>
-              <RankLine>
-                {item.status !== "done" && "Finish it to rank it"}
-                {item.status === "done" &&
-                  item.rank > 0 &&
-                  "#" + item.rank + " in " + typeName(item.type)}
-                {item.status === "done" && item.rank === 0 && (
-                  <>
-                    Not ranked yet. <RankLink href="/rank">Rank it</RankLink>
-                  </>
-                )}
-              </RankLine>
+              <RankBadge item={item} />
             </Content>
             <DeleteButton
               type="button"
