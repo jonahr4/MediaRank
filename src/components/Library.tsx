@@ -12,6 +12,8 @@ import { MediaItem } from "@/types";
 // call getAllMedia() from the page (server) and pass the array in as props.
 // show title, type, status, and rank. the rank number comes from the rank page.
 // planned dates belong on the calendar, goals belong on the goals page.
+// note: the page cannot read the firebase uid, so this component fetches
+// its own rows from /api/library after sign-in. that route calls getAllMedia.
 
 const Box = styled.section`
   width: 80vw;
@@ -25,11 +27,34 @@ const Line = styled.p`
 `;
 
 const Item = styled.div`
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
   margin-top: 12px;
   padding: 16px;
   background-color: white;
   border: 1px solid #5a6fa8;
   border-radius: 8px;
+`;
+
+const Poster = styled.img`
+  width: 60px;
+  height: 90px;
+  object-fit: cover;
+  background-color: #cccccc;
+`;
+
+const Content = styled.div`
+  flex: 1;
+`;
+
+const DeleteButton = styled.button`
+  background-color: white;
+  color: #5a6fa8;
+  border: 1px solid #5a6fa8;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 13px;
 `;
 
 const Title = styled.p`
@@ -67,7 +92,8 @@ const RankLine = styled.p`
   font-size: 14px;
 `;
 
-// want means saved to do later, doing means started, done means finished.
+// status words are short on purpose: want means saved to do later,
+// doing means started, done means finished.
 function statusText(type: string, status: string): string {
   if (status === "want") {
     if (type === "book") return "Want to read";
@@ -118,6 +144,31 @@ export default function Library() {
       });
   }, [uid]);
 
+  // removes one row, then drops it from the list.
+  function removeItem(id: string) {
+    if (!window.confirm("Delete this item from your library?")) {
+      return;
+    }
+    fetch(
+      "/api/library?id=" +
+        encodeURIComponent(id) +
+        "&userId=" +
+        encodeURIComponent(uid),
+      { method: "DELETE" },
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.error) {
+          setNote(data.error);
+          return;
+        }
+        setItems((current) => current.filter((item) => item.id !== id));
+      })
+      .catch(() => {
+        setNote("could not delete item");
+      });
+  }
+
   // ranked items first, smaller rank number higher. rank 0 means not ranked yet.
   const sorted = [...items].sort((a, b) => {
     if (a.rank === 0 && b.rank === 0) {
@@ -145,17 +196,24 @@ export default function Library() {
       )}
       {shown.map((item) => (
         <Item key={item.id}>
-          <Title>{item.title}</Title>
-          <Pills>
-            <TypePill>{item.type}</TypePill>
-            <StatusPill>{statusText(item.type, item.status)}</StatusPill>
-          </Pills>
-          <RankLine>
-            {item.rank === 0 ? "Not ranked yet" : "Rank " + item.rank}
-          </RankLine>
+          {item.image !== "" && (
+            <Poster src={item.image} alt={item.title} />
+          )}
+          <Content>
+            <Title>{item.title}</Title>
+            <Pills>
+              <TypePill>{item.type}</TypePill>
+              <StatusPill>{statusText(item.type, item.status)}</StatusPill>
+            </Pills>
+            <RankLine>
+              {item.rank === 0 ? "Not ranked yet" : "Rank " + item.rank}
+            </RankLine>
+          </Content>
+          <DeleteButton type="button" onClick={() => removeItem(item.id)}>
+            Delete
+          </DeleteButton>
         </Item>
       ))}
     </Box>
   );
 }
-
