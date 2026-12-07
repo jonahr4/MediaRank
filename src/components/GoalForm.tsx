@@ -17,26 +17,66 @@ const Form = styled.form`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     margin-top: 12px;
+    padding: 16px 20px;
+    background-color: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    font-size: 18px;
+`;
+
+const Label = styled.label`
+    font-weight: bold;
+    color: #333333;
 `;
 
 const NumberField = styled.input`
     width: 80px;
-    padding: 8px;
-    font-size: 16px;
+    padding: 8px 10px;
+    font-size: 18px;
+    text-align: center;
+    border: 2px solid #c5cfe8;
+    border-radius: 8px;
+    &:focus {
+        outline: none;
+        border-color: #5a6fa8;
+    }
 `;
 
+// plain dropdown with the browser's normal arrow
 const Pick = styled.select`
-    padding: 8px;
-    font-size: 16px;
+    padding: 8px 10px;
+    font-size: 18px;
+    border: 2px solid #c5cfe8;
+    border-radius: 8px;
+    background-color: white;
+    cursor: pointer;
+
+    &:focus {
+        outline: none;
+        border-color: #5a6fa8;
+    }
 `;
 
 const Button = styled.button`
+    margin-left: auto;
     background-color: #5a6fa8;
     color: white;
     border: none;
-    padding: 8px 16px;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+
+    /* darker on hover, slightly pressed on click */
+    &:hover {
+        background-color: #46588a;
+    }
+    &:active {
+        transform: scale(0.97);
+    }
 `;
 
 const Note = styled.p`
@@ -74,7 +114,7 @@ export default function GoalForm({
     return (
         <>
             <Form onSubmit={handleSubmit}>
-                <label htmlFor="goal-target">I want to finish</label>
+                <Label htmlFor="goal-target">I want to finish</Label>
                 <NumberField
                     id="goal-target"
                     type="number"
@@ -92,7 +132,7 @@ export default function GoalForm({
                     <option value="book">books</option>
                     <option value="game">games</option>
                 </Pick>
-                <label htmlFor="goal-year">in</label>
+                <Label htmlFor="goal-year">in</Label>
                 <NumberField
                     id="goal-year"
                     type="number"
