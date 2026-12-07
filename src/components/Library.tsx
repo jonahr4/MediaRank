@@ -12,6 +12,8 @@ import { MediaItem } from "@/types";
 // call getAllMedia() from the page (server) and pass the array in as props.
 // show title, type, status, and rank. the rank number comes from the rank page.
 // planned dates belong on the calendar, goals belong on the goals page.
+// note: the page cannot read the firebase uid, so this component fetches
+// its own rows from /api/library after sign-in. that route calls getAllMedia.
 
 const Box = styled.section`
   width: 80vw;
@@ -76,12 +78,12 @@ const TypePill = styled.span`
   text-transform: uppercase;
 `;
 
-const StatusPill = styled.span`
+const StatusSelect = styled.select`
   background-color: white;
   color: #5a6fa8;
   border: 1px solid #5a6fa8;
-  padding: 4px 10px;
   border-radius: 999px;
+  padding: 4px 10px;
   font-size: 13px;
 `;
 
@@ -90,7 +92,8 @@ const RankLine = styled.p`
   font-size: 14px;
 `;
 
-// want means saved to do later, doing means started, done means finished.
+// status words are short on purpose: want means saved to do later,
+// doing means started, done means finished.
 function statusText(type: string, status: string): string {
   if (status === "want") {
     if (type === "book") return "Want to read";
@@ -102,7 +105,9 @@ function statusText(type: string, status: string): string {
     if (type === "game") return "Playing";
     return "Watching";
   }
-  return "Done";
+  if (type === "book") return "Read";
+  if (type === "game") return "Played";
+  return "Watched";
 }
 
 export default function Library() {
@@ -142,6 +147,35 @@ export default function Library() {
         setNote("could not load library");
       });
   }, [uid]);
+
+  // sets one row's status, then updates it in the list.
+  function updateStatus(id: string, status: string) {
+    fetch(
+      "/api/library?id=" + id + "&userId=" + uid + "&status=" + status,
+      { method: "PATCH" },
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.error) {
+          setNote(data.error);
+          return;
+        }
+        setItems((current) => {
+          const next: MediaItem[] = [];
+          for (let i = 0; i < current.length; i++) {
+            if (current[i].id === id) {
+              next.push({ ...current[i], status: status });
+            } else {
+              next.push(current[i]);
+            }
+          }
+          return next;
+        });
+      })
+      .catch(() => {
+        setNote("could not update item");
+      });
+  }
 
   // removes one row, then drops it from the list.
   function removeItem(id: string) {
@@ -201,7 +235,20 @@ export default function Library() {
             <Title>{item.title}</Title>
             <Pills>
               <TypePill>{item.type}</TypePill>
-              <StatusPill>{statusText(item.type, item.status)}</StatusPill>
+              <StatusSelect
+                value={item.status}
+                onChange={(e) => updateStatus(item.id, e.target.value)}
+              >
+                <option value="want">
+                  {statusText(item.type, "want")}
+                </option>
+                <option value="doing">
+                  {statusText(item.type, "doing")}
+                </option>
+                <option value="done">
+                  {statusText(item.type, "done")}
+                </option>
+              </StatusSelect>
             </Pills>
             <RankLine>
               {item.rank === 0 ? "Not ranked yet" : "Rank " + item.rank}
