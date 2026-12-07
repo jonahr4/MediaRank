@@ -1,7 +1,7 @@
 /*
   discover page
   home route. search and add stuff to the library.
-  movie and tv search hits /api/poster. books and games are typed in.
+  movie and tv search hits tmdb. books use open library.
   component owner is on Discover.tsx
 */
 

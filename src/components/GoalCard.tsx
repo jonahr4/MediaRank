@@ -42,7 +42,6 @@ const typeNames: Record<string, string> = {
     movie: "movies",
     tv: "shows",
     book: "books",
-    game: "games",
 };
 
 // hard-coded messages based on how close they are (in the future this could be an LLM call but due to cost saving its hard coded)

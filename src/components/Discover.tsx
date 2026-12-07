@@ -8,8 +8,8 @@ import getFirebaseApp from "@/lib/firebase";
 
 // discover
 // owner: jonah
-// poster rows come from /api/browse. typing a title still uses /api/poster.
-// click a poster to save it. books and games are still just a typed title.
+// rows are movies by genre, plus tv and books.
+// a click opens info. add happens from that box, not from the poster.
 
 type Hit = {
     title: string;
@@ -17,7 +17,25 @@ type Hit = {
     image: string;
 };
 
+type Detail = {
+    type: string;
+    externalId: string;
+    title: string;
+    image: string;
+    summary: string;
+    people: string;
+    peopleLabel: string;
+    rating: string;
+};
+
+type Saved = {
+    externalId: string;
+    type: string;
+    rank: number;
+};
+
 const genres = [
+    { id: "popular", name: "Popular movies" },
     { id: "28", name: "Action" },
     { id: "35", name: "Comedy" },
     { id: "18", name: "Drama" },
@@ -106,6 +124,40 @@ const PopText = styled.p`
     margin-bottom: 14px;
 `;
 
+const DetailCard = styled.div`
+    width: 90%;
+    max-width: 560px;
+    max-height: 80vh;
+    overflow-y: auto;
+    background-color: white;
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+`;
+
+const DetailPoster = styled.img`
+    width: 140px;
+    height: 210px;
+    object-fit: cover;
+    border-radius: 12px;
+    background-color: #d5dbe8;
+`;
+
+const DetailText = styled.div`
+    flex: 1;
+    min-width: 200px;
+`;
+
+const Label = styled.p`
+    margin-top: 10px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #5a6fa8;
+`;
+
 const Strip = styled.div`
     display: flex;
     gap: 14px;
@@ -136,16 +188,69 @@ const PosterName = styled.p`
     width: 140px;
 `;
 
+function sourceFor(type: string): string {
+    if (type === "book") {
+        return "openlibrary";
+    }
+    return "tmdb";
+}
+
+function MediaRow({
+    title,
+    url,
+    mediaType,
+    onOpen,
+}: {
+    title: string;
+    url: string;
+    mediaType: string;
+    onOpen: (hit: Hit, type: string) => void;
+}) {
+    const [items, setItems] = useState<Hit[]>([]);
+
+    useEffect(() => {
+        fetch(url)
+            .then((res) => res.json())
+            .then((data) => {
+                if (!data.error) {
+                    setItems(data.results || []);
+                }
+            })
+            .catch(() => setItems([]));
+    }, [url]);
+
+    if (items.length === 0) {
+        return null;
+    }
+
+    return (
+        <>
+            <RowTitle>{title}</RowTitle>
+            <Strip>
+                {items.map((hit) =>
+                    <PosterButton
+                        key={mediaType + hit.externalId}
+                        type="button"
+                        onClick={() => onOpen(hit, mediaType)}
+                    >
+                        <Poster src={hit.image} alt={hit.title} />
+                        <PosterName>{hit.title}</PosterName>
+                    </PosterButton>
+                )}
+            </Strip>
+        </>
+    );
+}
+
 export default function Discover() {
     const [query, setQuery] = useState("");
     const [type, setType] = useState("movie");
-    const [genre, setGenre] = useState("28");
     const [note, setNote] = useState("");
     const [hits, setHits] = useState<Hit[]>([]);
-    const [popular, setPopular] = useState<Hit[]>([]);
-    const [genreHits, setGenreHits] = useState<Hit[]>([]);
     const [uid, setUid] = useState("");
+    const [saved, setSaved] = useState<Saved[]>([]);
     const [needSignIn, setNeedSignIn] = useState(false);
+    const [detail, setDetail] = useState<Detail | null>(null);
 
     useEffect(() => {
         const auth = getAuth(getFirebaseApp());
@@ -155,69 +260,99 @@ export default function Discover() {
     }, []);
 
     useEffect(() => {
-        fetch("/api/browse?genre=popular")
+        if (uid === "") {
+            setSaved([]);
+            return;
+        }
+        fetch("/api/library?userId=" + encodeURIComponent(uid))
             .then((res) => res.json())
             .then((data) => {
-                if (data.error) {
-                    setNote(data.error);
+                if (data.error || !data.items) {
                     return;
                 }
-                setPopular(data.results || []);
+                const list: Saved[] = [];
+                for (let i = 0; i < data.items.length; i++) {
+                    list.push({
+                        externalId: data.items[i].externalId || "",
+                        type: data.items[i].type,
+                        rank: data.items[i].rank,
+                    });
+                }
+                setSaved(list);
             })
-            .catch(() => setNote("could not load movies"));
-    }, []);
+            .catch(() => setSaved([]));
+    }, [uid]);
 
-    useEffect(() => {
-        fetch("/api/browse?genre=" + encodeURIComponent(genre))
+    function onList(mediaType: string, externalId: string): Saved | null {
+        for (let i = 0; i < saved.length; i++) {
+            if (saved[i].type === mediaType && saved[i].externalId === externalId) {
+                return saved[i];
+            }
+        }
+        return null;
+    }
+
+    function openInfo(hit: Hit, mediaType: string) {
+        setNote("");
+        setDetail({
+            type: mediaType,
+            externalId: hit.externalId,
+            title: hit.title,
+            image: hit.image,
+            summary: "loading...",
+            people: "",
+            peopleLabel: "",
+            rating: "",
+        });
+        fetch("/api/details?type=" + mediaType + "&id=" + encodeURIComponent(hit.externalId))
             .then((res) => res.json())
             .then((data) => {
-                if (data.error) {
-                    setNote(data.error);
+                if (data.error || !data.detail) {
+                    setNote(data.error || "could not load info");
+                    setDetail(null);
                     return;
                 }
-                setGenreHits(data.results || []);
+                setDetail({
+                    type: mediaType,
+                    externalId: hit.externalId,
+                    title: data.detail.title || hit.title,
+                    image: data.detail.image || hit.image,
+                    summary: data.detail.summary,
+                    people: data.detail.people,
+                    peopleLabel: data.detail.peopleLabel,
+                    rating: data.detail.rating,
+                });
             })
-            .catch(() => setNote("could not load that genre"));
-    }, [genre]);
+            .catch(() => {
+                setNote("could not load info");
+                setDetail(null);
+            });
+    }
 
-    function save(title: string, image: string, externalId: string, source: string, saveType: string) {
+    function addCurrent() {
+        if (!detail) {
+            return;
+        }
         if (uid === "") {
             setNeedSignIn(true);
             return;
         }
-        setNote("");
-        addMedia(title, saveType, image, source, externalId, uid)
+        addMedia(detail.title, detail.type, detail.image, sourceFor(detail.type), detail.externalId, uid)
             .then((message) => {
                 if (message !== "") {
                     setNote(message);
                     return;
                 }
-                setNote("saved " + title);
-                setQuery("");
+                setSaved((current) => current.concat([{
+                    externalId: detail.externalId,
+                    type: detail.type,
+                    rank: 0,
+                }]));
             })
-            .catch(() => {
-                setNote("could not save");
-            });
+            .catch(() => setNote("could not save"));
     }
 
-    const genreName = genres.find((item) => item.id === genre)?.name || "Genre";
-
-    function PosterRow({ items, saveType }: { items: Hit[]; saveType: string }) {
-        return (
-            <Strip>
-                {items.map((hit) =>
-                    <PosterButton
-                        key={hit.externalId}
-                        type="button"
-                        onClick={() => save(hit.title, hit.image, hit.externalId, "tmdb", saveType)}
-                    >
-                        <Poster src={hit.image} alt={hit.title} />
-                        <PosterName>{hit.title}</PosterName>
-                    </PosterButton>
-                )}
-            </Strip>
-        );
-    }
+    const currentSaved = detail ? onList(detail.type, detail.externalId) : null;
 
     return (
         <Page>
@@ -226,12 +361,6 @@ export default function Discover() {
                     event.preventDefault();
                     setNote("");
                     setHits([]);
-
-                    if (type === "book" || type === "game") {
-                        save(query.trim(), "", "", "", type);
-                        return;
-                    }
-
                     fetch("/api/poster?title=" + encodeURIComponent(query.trim()) + "&type=" + type)
                         .then((res) => res.json())
                         .then((data) => {
@@ -256,27 +385,17 @@ export default function Discover() {
                         setHits([]);
                     }}
                 >
-                    <option value="movie">movie</option>
-                    <option value="tv">tv</option>
-                    <option value="book">book</option>
-                    <option value="game">game</option>
+                    <option value="movie">MOVIE</option>
+                    <option value="tv">TV</option>
+                    <option value="book">BOOK</option>
                 </Pick>
                 <Field
                     value={query}
                     placeholder="search by title"
                     onChange={(e) => setQuery(e.target.value)}
                 />
-                <Pick
-                    aria-label="genre"
-                    value={genre}
-                    onChange={(e) => setGenre(e.target.value)}
-                >
-                    {genres.map((item) =>
-                        <option key={item.id} value={item.id}>{item.name}</option>
-                    )}
-                </Pick>
                 <Button type="submit" disabled={query.trim() === ""}>
-                    {type === "book" || type === "game" ? "Add" : "Search"}
+                    Search
                 </Button>
             </SearchCard>
 
@@ -285,15 +404,76 @@ export default function Discover() {
             {hits.length > 0 && (
                 <>
                     <RowTitle>Search</RowTitle>
-                    <PosterRow items={hits} saveType={type} />
+                    <Strip>
+                        {hits.map((hit) =>
+                            <PosterButton
+                                key={hit.externalId}
+                                type="button"
+                                onClick={() => openInfo(hit, type)}
+                            >
+                                <Poster src={hit.image} alt={hit.title} />
+                                <PosterName>{hit.title}</PosterName>
+                            </PosterButton>
+                        )}
+                    </Strip>
                 </>
             )}
 
-            <RowTitle>Popular</RowTitle>
-            <PosterRow items={popular} saveType="movie" />
+            {genres.map((genre) =>
+                <MediaRow
+                    key={genre.id}
+                    title={genre.name}
+                    url={"/api/browse?type=movie&genre=" + genre.id}
+                    mediaType="movie"
+                    onOpen={openInfo}
+                />
+            )}
+            <MediaRow
+                title="TV shows"
+                url="/api/browse?type=tv"
+                mediaType="tv"
+                onOpen={openInfo}
+            />
+            <MediaRow
+                title="Books"
+                url="/api/browse?type=book"
+                mediaType="book"
+                onOpen={openInfo}
+            />
 
-            <RowTitle>{genreName}</RowTitle>
-            <PosterRow items={genreHits} saveType="movie" />
+            {detail && (
+                <Shade onClick={() => setDetail(null)}>
+                    <DetailCard onClick={(event) => event.stopPropagation()}>
+                        {detail.image !== "" && <DetailPoster src={detail.image} alt={detail.title} />}
+                        <DetailText>
+                            <h2>{detail.title}</h2>
+                            {detail.rating !== "" && <p>Rating {detail.rating}</p>}
+                            {detail.people !== "" && (
+                                <>
+                                    <Label>{detail.peopleLabel}</Label>
+                                    <p>{detail.people}</p>
+                                </>
+                            )}
+                            <Label>Summary</Label>
+                            <p>{detail.summary}</p>
+                            {currentSaved ? (
+                                <>
+                                    <Note>On your list</Note>
+                                    <p>
+                                        {currentSaved.rank === 0
+                                            ? "Not ranked yet"
+                                            : "Rank " + currentSaved.rank}
+                                    </p>
+                                </>
+                            ) : (
+                                <Button type="button" onClick={addCurrent}>
+                                    Add to list
+                                </Button>
+                            )}
+                        </DetailText>
+                    </DetailCard>
+                </Shade>
+            )}
 
             {needSignIn && (
                 <Shade onClick={() => setNeedSignIn(false)}>

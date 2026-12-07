@@ -3,7 +3,7 @@
 import getCollection, { MEDIA_COLLECTION } from "@/db";
 
 // returns "" if it saved, otherwise a short error
-// image, source, and externalId can be "" when someone just types a book or game
+// image, source, and externalId can be "" when someone just types a book
 export default async function addMedia(
   title: string,
   type: string,
@@ -20,8 +20,8 @@ export default async function addMedia(
     return "title cant be empty";
   }
 
-  if (type !== "movie" && type !== "tv" && type !== "book" && type !== "game") {
-    return "type has to be movie, tv, book, or game";
+  if (type !== "movie" && type !== "tv" && type !== "book") {
+    return "type has to be movie, tv, or book";
   }
 
   const media = await getCollection(MEDIA_COLLECTION);

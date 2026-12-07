@@ -130,7 +130,6 @@ export default function GoalForm({
                     <option value="movie">movies</option>
                     <option value="tv">shows</option>
                     <option value="book">books</option>
-                    <option value="game">games</option>
                 </Pick>
                 <Label htmlFor="goal-year">in</Label>
                 <NumberField

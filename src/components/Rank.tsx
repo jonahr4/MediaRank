@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import getFirebaseApp from "@/lib/firebase";
@@ -10,12 +10,19 @@ import { MediaItem } from "@/types";
 
 // rank
 // owner: Christian
-// swipe ranking. one unranked title at a time gets compared against titles
-// that are already ranked. swipe right = you like the card more, left = less.
+// swipe ranking. pick a media type, then one unranked title at a time gets compared
+// against titles of that type that are already ranked. swipe right = you like the
+// card more, left = less. each type has its own 1..n ranking (movie #1, book #1, ...).
 // it uses binary insertion, so each new title only needs a few swipes to find its spot.
 // after a title is placed, every ranked item gets renumbered 1..n and saved to mongo.
 // library reads that rank number (smaller = higher).
 // only titles marked "done" get ranked. you cannot rank what you have not finished.
+
+const TYPES = [
+  { value: "movie", label: "Movies" },
+  { value: "tv", label: "Shows" },
+  { value: "book", label: "Books" },
+];
 
 // how far the card has to be dragged before it counts as a swipe
 const SWIPE_PX = 110;
@@ -28,6 +35,22 @@ const Box = styled.section`
   background-color: white;
   border: 1px solid #c5cfe8;
   border-radius: 18px;
+`;
+
+const Tabs = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+`;
+
+const Tab = styled.button<{ $active: boolean }>`
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  border: 1px solid ${(p) => (p.$active ? "#5a6fa8" : "#c5cfe8")};
+  background-color: ${(p) => (p.$active ? "#5a6fa8" : "white")};
+  color: ${(p) => (p.$active ? "white" : "#3e4d73")};
 `;
 
 const Note = styled.p`
@@ -153,26 +176,26 @@ const Plain = styled.button`
   font-size: 13px;
 `;
 
-// only finished titles can be ranked
-function doneOnly(items: MediaItem[]): MediaItem[] {
-  return items.filter((i) => i.status === "done");
+// finished titles of one type. only these can be ranked.
+function doneOfType(items: MediaItem[], type: string): MediaItem[] {
+  return items.filter((i) => i.type === type && i.status === "done");
 }
 
-// ranked done items in order, best first. rank 0 means not ranked.
-function rankedList(items: MediaItem[]): MediaItem[] {
-  return doneOnly(items)
+// ranked done items of one type in order, best first. rank 0 means not ranked.
+function rankedList(items: MediaItem[], type: string): MediaItem[] {
+  return doneOfType(items, type)
     .filter((i) => i.rank > 0)
     .sort((a, b) => a.rank - b.rank);
 }
 
-// the very first title has nothing to compare against, so it just becomes #1.
+// the first title of a type has nothing to compare against, so it just becomes #1.
 // returns the list with that change and saves it.
-function seed(list: MediaItem[], uid: string): MediaItem[] {
-  const done = doneOnly(list);
-  if (done.length === 0 || done.some((i) => i.rank > 0)) {
+function seed(list: MediaItem[], type: string, uid: string): MediaItem[] {
+  const ofType = doneOfType(list, type);
+  if (ofType.length === 0 || ofType.some((i) => i.rank > 0)) {
     return list;
   }
-  const firstId = done[0].id;
+  const firstId = ofType[0].id;
   saveRanks([{ id: firstId, rank: 1 }], uid).catch(() => {});
   return list.map((it) => (it.id === firstId ? { ...it, rank: 1 } : it));
 }
@@ -182,6 +205,7 @@ export default function Rank() {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [type, setType] = useState("movie");
 
   // binary search window into the ranked list for the current unranked item.
   // key ties it to one item + list size, so a new item starts a fresh search.
@@ -221,15 +245,18 @@ export default function Rank() {
           setNote(data.error);
           return;
         }
-        setItems(seed(data.items, uid));
+        setItems(seed(data.items, type, uid));
       })
       .catch(() => setNote("could not load your library"))
       .finally(() => setLoading(false));
+    // only reload when the user changes, not when the type tab changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
-  const ranked = rankedList(items);
-  const doneItems = doneOnly(items);
-  const unranked = doneItems.filter((i) => i.rank === 0);
+  const allOfType = items.filter((i) => i.type === type);
+  const pool = doneOfType(items, type);
+  const ranked = rankedList(items, type);
+  const unranked = pool.filter((i) => i.rank === 0);
   const current = unranked.length > 0 ? unranked[0] : null;
 
   const searchKey = (current ? current.id : "") + ":" + ranked.length;
@@ -239,77 +266,75 @@ export default function Rank() {
   const opponent = current && lo < hi ? ranked[mid] : null;
 
   // puts the current item at index `spot` in the ranked list, renumbers 1..n, saves
-  const place = useCallback(
-    (item: MediaItem, spot: number) => {
-      const order = rankedList(items);
-      order.splice(spot, 0, item);
+  function place(item: MediaItem, spot: number) {
+    const order = rankedList(items, item.type);
+    order.splice(spot, 0, item);
 
-      const updates: { id: string; rank: number }[] = [];
-      const newRank = new Map<string, number>();
-      order.forEach((it, i) => {
-        newRank.set(it.id, i + 1);
-        if (it.rank !== i + 1) {
-          updates.push({ id: it.id, rank: i + 1 });
-        }
-      });
+    const updates: { id: string; rank: number }[] = [];
+    const newRank = new Map<string, number>();
+    order.forEach((it, i) => {
+      newRank.set(it.id, i + 1);
+      if (it.rank !== i + 1) {
+        updates.push({ id: it.id, rank: i + 1 });
+      }
+    });
 
-      setItems((cur) =>
-        cur.map((it) =>
-          newRank.has(it.id) ? { ...it, rank: newRank.get(it.id) as number } : it,
-        ),
-      );
+    setItems((cur) =>
+      cur.map((it) =>
+        newRank.has(it.id) ? { ...it, rank: newRank.get(it.id) as number } : it,
+      ),
+    );
 
-      saveRanks(updates, uid)
-        .then((err) => {
-          if (err !== "") setNote(err);
-        })
-        .catch(() => setNote("could not save ranks"));
-    },
-    [items, uid],
-  );
+    saveRanks(updates, uid)
+      .then((err) => {
+        if (err !== "") setNote(err);
+      })
+      .catch(() => setNote("could not save ranks"));
+  }
 
   // likesCurrent = true means the swiped card beats the opponent
-  const choose = useCallback(
-    (likesCurrent: boolean) => {
-      if (!current || !opponent || busy.current) {
-        return;
+  function choose(likesCurrent: boolean) {
+    if (!current || !opponent || busy.current) {
+      return;
+    }
+    busy.current = true;
+
+    // fly the card off screen, then move on
+    setDragging(false);
+    setX(likesCurrent ? 600 : -600);
+
+    setTimeout(() => {
+      let newLo = lo;
+      let newHi = hi;
+      if (likesCurrent) {
+        newHi = mid;
+      } else {
+        newLo = mid + 1;
       }
-      busy.current = true;
 
-      // fly the card off screen, then move on
-      setDragging(false);
-      setX(likesCurrent ? 600 : -600);
+      if (newLo >= newHi) {
+        place(current, newLo);
+      } else {
+        setSearch({ key: searchKey, lo: newLo, hi: newHi });
+      }
+      setX(0);
+      busy.current = false;
+    }, 220);
+  }
 
-      setTimeout(() => {
-        let newLo = lo;
-        let newHi = hi;
-        if (likesCurrent) {
-          newHi = mid;
-        } else {
-          newLo = mid + 1;
-        }
-
-        if (newLo >= newHi) {
-          place(current, newLo);
-        } else {
-          setSearch({ key: searchKey, lo: newLo, hi: newHi });
-        }
-        setX(0);
-        busy.current = false;
-      }, 220);
-    },
-    [current, opponent, lo, hi, mid, place, searchKey],
-  );
-
-  // arrow keys work too
+  // arrow keys work too. the ref always points at the latest choose()
+  const chooseRef = useRef(choose);
+  useEffect(() => {
+    chooseRef.current = choose;
+  });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "ArrowRight") choose(true);
-      if (e.key === "ArrowLeft") choose(false);
+      if (e.key === "ArrowRight") chooseRef.current(true);
+      if (e.key === "ArrowLeft") chooseRef.current(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [choose]);
+  }, []);
 
   function onDown(e: React.PointerEvent<HTMLDivElement>) {
     if (busy.current) return;
@@ -335,26 +360,39 @@ export default function Rank() {
     }
   }
 
-  // clears every rank so the user can sort from scratch
+  // switch tabs. a type with nothing ranked yet gets its first title as #1
+  function pickType(next: string) {
+    if (busy.current) return;
+    setType(next);
+    setX(0);
+    setItems(seed(items, next, uid));
+  }
+
+  // clears this type's ranks so the user can sort it from scratch
   function startOver() {
-    if (!window.confirm("Clear all ranks and start over?")) {
+    if (!window.confirm("Clear your " + typeLabel.toLowerCase() + " ranks and start over?")) {
       return;
     }
-    const cleared = items.map((it) => ({ ...it, rank: 0 }));
     const updates = ranked.map((it) => ({ id: it.id, rank: 0 }));
-    // the first done title becomes #1 right away so there is something to compare against
-    const first = doneItems.length > 0 ? doneItems[0].id : "";
-    const next = cleared.map((it) => (it.id === first ? { ...it, rank: 1 } : it));
-    if (first !== "") {
-      updates.push({ id: first, rank: 1 });
+    // the first title becomes #1 right away so there is something to compare against
+    const firstId = pool.length > 0 ? pool[0].id : "";
+    if (firstId !== "") {
+      updates.push({ id: firstId, rank: 1 });
     }
-    setItems(next);
+    setItems((cur) =>
+      cur.map((it) => {
+        if (it.type !== type) return it;
+        return { ...it, rank: it.id === firstId ? 1 : 0 };
+      }),
+    );
     saveRanks(updates, uid)
       .then((err) => {
         if (err !== "") setNote(err);
       })
       .catch(() => setNote("could not reset ranks"));
   }
+
+  const typeLabel = TYPES.find((t) => t.value === type)?.label || "Titles";
 
   if (uid === "") {
     return (
@@ -371,22 +409,37 @@ export default function Rank() {
       {note !== "" && <Note>{note}</Note>}
       {loading && <Note>loading...</Note>}
 
-      {!loading && items.length === 0 && (
-        <Note>nothing in your library yet. add some titles on Discover first.</Note>
-      )}
+      <Tabs>
+        {TYPES.map((t) => (
+          <Tab
+            key={t.value}
+            type="button"
+            $active={t.value === type}
+            onClick={() => pickType(t.value)}
+          >
+            {t.label} ({doneOfType(items, t.value).length})
+          </Tab>
+        ))}
+      </Tabs>
 
-      {!loading && items.length > 0 && doneItems.length === 0 && (
+      {!loading && allOfType.length === 0 && (
         <Note>
-          only finished titles can be ranked. mark something as done in the
-          Library first.
+          no {typeLabel.toLowerCase()} in your library yet. add some on Discover first.
         </Note>
       )}
 
-      {!loading && doneItems.length > 0 && !current && (
+      {!loading && allOfType.length > 0 && pool.length === 0 && (
+        <Note>
+          only finished titles can be ranked. mark some {typeLabel.toLowerCase()} as
+          done in the Library first.
+        </Note>
+      )}
+
+      {!loading && pool.length > 0 && !current && (
         <>
           <Note>
-            everything you finished is ranked ({ranked.length} titles). check the
-            Library to see the order, or mark more titles as done.
+            all your finished {typeLabel.toLowerCase()} are ranked ({ranked.length}).
+            check the Library to see the order, or mark more as done.
           </Note>
           <Row>
             <Plain type="button" onClick={startOver}>

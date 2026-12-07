@@ -124,20 +124,24 @@ const FILTERS = [
   { value: "done", label: "Done" },
 ];
 
+// each type is ranked on its own, so the rank line says which list it is in
+function typeName(type: string): string {
+  if (type === "book") return "Books";
+  if (type === "tv") return "Shows";
+  return "Movies";
+}
+
 // want means saved to do later, doing means started, done means finished.
 function statusText(type: string, status: string): string {
   if (status === "want") {
     if (type === "book") return "Want to read";
-    if (type === "game") return "Want to play";
     return "Want to watch";
   }
   if (status === "doing") {
     if (type === "book") return "Reading";
-    if (type === "game") return "Playing";
     return "Watching";
   }
   if (type === "book") return "Read";
-  if (type === "game") return "Played";
   return "Watched";
 }
 
@@ -318,7 +322,9 @@ export default function Library() {
             </Pills>
             <RankLine>
               {item.status !== "done" && "Finish it to rank it"}
-              {item.status === "done" && item.rank > 0 && "Rank #" + item.rank}
+              {item.status === "done" &&
+                item.rank > 0 &&
+                "#" + item.rank + " in " + typeName(item.type)}
               {item.status === "done" && item.rank === 0 && (
                 <>
                   Not ranked yet. <RankLink href="/rank">Rank it</RankLink>

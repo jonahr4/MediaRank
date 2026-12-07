@@ -1,27 +1,27 @@
+import searchBooks from "@/lib/searchBooks";
 import searchPoster from "@/lib/searchPoster";
 
-// poster lookup for discover
+// search for discover. movie and tv use tmdb. books use open library
 // owner: jonah
-// only movie and tv. returns a few titles plus a poster url, not the whole tmdb payload
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const title = url.searchParams.get("title") || "";
-  const type = url.searchParams.get("type") || "";
+  const type = url.searchParams.get("type") || "movie";
 
   if (title.trim() === "") {
     return Response.json({ error: "title cant be empty", results: [] });
   }
 
-  if (type !== "movie" && type !== "tv") {
-    return Response.json({
-      error: "poster search is only for movie and tv",
-      results: [],
-    });
-  }
-
   try {
-    const results = await searchPoster(title.trim(), type);
+    let results;
+    if (type === "book") {
+      results = await searchBooks(title.trim());
+    } else if (type === "tv" || type === "movie") {
+      results = await searchPoster(title.trim(), type);
+    } else {
+      return Response.json({ error: "unknown type", results: [] });
+    }
     return Response.json({ error: "", results: results });
   } catch (e) {
     let message = "search failed";
