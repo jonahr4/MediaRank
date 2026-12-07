@@ -13,7 +13,8 @@ import { MediaItem } from "@/types";
 // call getAllMedia() from the page (server) and pass the array in as props.
 // show title, type, status, and rank. the rank number comes from the rank page.
 // planned dates belong on the calendar, goals belong on the goals page.
-// status + rank wiring (Nawaf): filter by status, only done items show a rank,
+// status + rank wiring (Nawaf): filter by status and type, only done items show a rank,
+// each type is its own ranked list (movies, then shows, then books),
 // and the list reloads after a status change or delete so rank numbers stay right.
 
 const Box = styled.section`
@@ -117,6 +118,21 @@ const RankLink = styled(Link)`
   color: #5a6fa8;
 `;
 
+const GroupTitle = styled.h3`
+  margin: 20px 0 0;
+  font-size: 16px;
+  color: #3e4d73;
+`;
+
+// same order the rank page uses
+const TYPES = [
+  { value: "movie", label: "Movies" },
+  { value: "tv", label: "Shows" },
+  { value: "book", label: "Books" },
+];
+
+const TYPE_FILTERS = [{ value: "all", label: "All types" }, ...TYPES];
+
 const FILTERS = [
   { value: "all", label: "All" },
   { value: "want", label: "Want" },
@@ -151,6 +167,7 @@ export default function Library() {
   const [note, setNote] = useState("");
   const [confirmingId, setConfirmingId] = useState("");
   const [filter, setFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
 
   useEffect(() => {
     const auth = getAuth(getFirebaseApp());
@@ -247,8 +264,17 @@ export default function Library() {
       });
   }
 
-  // ranked items first, smaller rank number higher. rank 0 means not ranked yet.
+  // grouped by type (movies, shows, books), since each type has its own 1..n.
+  // inside a type: ranked items first, smaller rank number higher. 0 = not ranked.
+  function typeOrder(type: string): number {
+    const i = TYPES.findIndex((t) => t.value === type);
+    return i === -1 ? TYPES.length : i;
+  }
+
   const sorted = [...items].sort((a, b) => {
+    if (a.type !== b.type) {
+      return typeOrder(a.type) - typeOrder(b.type);
+    }
     if (a.rank === 0 && b.rank === 0) {
       return 0;
     }
@@ -262,13 +288,30 @@ export default function Library() {
   });
 
   // hide the old list after sign-out. the fetch effect reloads it on sign-in.
-  const filtered =
-    filter === "all" ? sorted : sorted.filter((item) => item.status === filter);
+  function matchesStatus(item: MediaItem, value: string): boolean {
+    return value === "all" || item.status === value;
+  }
+
+  function matchesType(item: MediaItem, value: string): boolean {
+    return value === "all" || item.type === value;
+  }
+
+  const filtered = sorted.filter(
+    (item) => matchesStatus(item, filter) && matchesType(item, typeFilter),
+  );
   const shown = uid === "" ? [] : filtered;
 
+  // each row of buttons counts inside whatever the other row has picked
   function countOf(value: string): number {
-    if (value === "all") return items.length;
-    return items.filter((item) => item.status === value).length;
+    return items.filter(
+      (item) => matchesStatus(item, value) && matchesType(item, typeFilter),
+    ).length;
+  }
+
+  function countOfType(value: string): number {
+    return items.filter(
+      (item) => matchesType(item, value) && matchesStatus(item, filter),
+    ).length;
   }
 
   return (
@@ -293,59 +336,78 @@ export default function Library() {
           ))}
         </Filters>
       )}
+      {uid !== "" && items.length > 0 && (
+        <Filters>
+          {TYPE_FILTERS.map((f) => (
+            <FilterButton
+              key={f.value}
+              type="button"
+              $on={typeFilter === f.value}
+              onClick={() => setTypeFilter(f.value)}
+            >
+              {f.label} ({countOfType(f.value)})
+            </FilterButton>
+          ))}
+        </Filters>
+      )}
       {uid !== "" && items.length > 0 && shown.length === 0 && (
         <Line>nothing here yet.</Line>
       )}
-      {shown.map((item) => (
-        <Item key={item.id}>
-          {item.image !== "" && (
-            <Poster src={item.image} alt={item.title} />
+      {shown.map((item, i) => (
+        <div key={item.id}>
+          {(i === 0 || shown[i - 1].type !== item.type) && (
+            <GroupTitle>{typeName(item.type)}</GroupTitle>
           )}
-          <Content>
-            <Title>{item.title}</Title>
-            <Pills>
-              <TypePill>{item.type}</TypePill>
-              <StatusSelect
-                value={item.status}
-                onChange={(e) => updateStatus(item.id, e.target.value)}
-              >
-                <option value="want">
-                  {statusText(item.type, "want")}
-                </option>
-                <option value="doing">
-                  {statusText(item.type, "doing")}
-                </option>
-                <option value="done">
-                  {statusText(item.type, "done")}
-                </option>
-              </StatusSelect>
-            </Pills>
-            <RankLine>
-              {item.status !== "done" && "Finish it to rank it"}
-              {item.status === "done" &&
-                item.rank > 0 &&
-                "#" + item.rank + " in " + typeName(item.type)}
-              {item.status === "done" && item.rank === 0 && (
-                <>
-                  Not ranked yet. <RankLink href="/rank">Rank it</RankLink>
-                </>
-              )}
-            </RankLine>
-          </Content>
-          <DeleteButton
-            type="button"
-            onClick={() => {
-              if (confirmingId === item.id) {
-                setConfirmingId("");
-                removeItem(item.id);
-              } else {
-                setConfirmingId(item.id);
-              }
-            }}
-          >
-            {confirmingId === item.id ? "Sure?" : "Delete"}
-          </DeleteButton>
-        </Item>
+          <Item>
+            {item.image !== "" && (
+              <Poster src={item.image} alt={item.title} />
+            )}
+            <Content>
+              <Title>{item.title}</Title>
+              <Pills>
+                <TypePill>{item.type}</TypePill>
+                <StatusSelect
+                  value={item.status}
+                  onChange={(e) => updateStatus(item.id, e.target.value)}
+                >
+                  <option value="want">
+                    {statusText(item.type, "want")}
+                  </option>
+                  <option value="doing">
+                    {statusText(item.type, "doing")}
+                  </option>
+                  <option value="done">
+                    {statusText(item.type, "done")}
+                  </option>
+                </StatusSelect>
+              </Pills>
+              <RankLine>
+                {item.status !== "done" && "Finish it to rank it"}
+                {item.status === "done" &&
+                  item.rank > 0 &&
+                  "#" + item.rank + " in " + typeName(item.type)}
+                {item.status === "done" && item.rank === 0 && (
+                  <>
+                    Not ranked yet. <RankLink href="/rank">Rank it</RankLink>
+                  </>
+                )}
+              </RankLine>
+            </Content>
+            <DeleteButton
+              type="button"
+              onClick={() => {
+                if (confirmingId === item.id) {
+                  setConfirmingId("");
+                  removeItem(item.id);
+                } else {
+                  setConfirmingId(item.id);
+                }
+              }}
+            >
+              {confirmingId === item.id ? "Sure?" : "Delete"}
+            </DeleteButton>
+          </Item>
+        </div>
       ))}
     </Box>
   );

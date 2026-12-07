@@ -19,8 +19,7 @@ put your name in the owner comment of the component you take.
 3. put your mongo connection string in `MONGO_URI` (same steps as the mongo lecture / mp-5)
 4. `npm run dev`
 
-mongo helpers are in `src/db.ts`, `src/lib/getAllMedia.ts`, and `src/lib/addMedia.ts`.
-the pages do not call them yet, so the app still opens before the database is filled in.
+mongo helpers are in `src/db.ts` and `src/lib/`. the app needs `MONGO_URI` set or it will not start.
 
 ## one media object
 
@@ -96,7 +95,11 @@ item.externalId = "438631";
 
 ## status
 
-`status` is `"want"`, `"doing"`, or `"done"`. same three values for every type. the library can filter on it. goals count the ones that are `"done"`.
+`status` is `"want"`, `"doing"`, or `"done"`. same three values for every type. the library shows them as "want to watch / watching / watched" (or read for books), and you change it from the dropdown on each item. goals count the ones that are `"done"`.
+
+the library has two rows of filter buttons: status (all, want, in progress, done) and type (all types, movies, shows, books). each button shows how many items match.
+
+status and rank are tied together. only a `"done"` item can have a rank. if you move a ranked item back to `"want"` or `"doing"`, its rank goes back to `0`. `updateMediaStatus` does this and then calls `compactRanks`.
 
 ```ts
 item.status = "doing";
@@ -104,7 +107,11 @@ item.status = "doing";
 
 ## ranking
 
-the rank page compares two items of the same type and writes a number on `rank`. `0` means it has not been sorted. a smaller number sits higher in the library. a book and a movie are ranked separately.
+the rank page compares two items of the same type and writes a number on `rank`. `0` means it has not been sorted. a smaller number sits higher in the library. a book and a movie are ranked separately, so each type has its own #1. only `"done"` items show up on the rank page, because you cannot rank something you have not finished.
+
+the library groups items by type (movies, shows, books). inside a type, ranked items come first in rank order. a done item shows "#2 in Movies", a done item with no rank shows a link to the rank page, and anything else says "finish it to rank it".
+
+ranks stay `1..n` with no gaps. `src/lib/compactRanks.ts` clears the rank on anything not done and renumbers each type in order. it runs after a status change, after a delete, and when the rank page loads (through `src/lib/tidyRanks.ts`), so deleting #2 moves #3 up to #2.
 
 ```ts
 item.rank = 1;
