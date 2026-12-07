@@ -120,21 +120,24 @@ item.plannedDate = "2026-11-20";
 
 ## goals
 
-a goal is not a `MediaItem`. it is a `Goal` in the `goals` collection: a type, a target count, and a year. you check it by counting media rows with that same `type` and `status: "done"`.
+a goal is not a `MediaItem`. it is a `Goal` in the `goals` collection: a type, a target count, a year, and a `userId`. one goal per type per year.
 
 ```ts
 const goal: Goal = {
   id: "",
+  userId: "",
   type: "movie",
   target: 5,
   year: 2026,
 };
-
-const finishedMovies = library.filter(
-  (item) => item.type === goal.type && item.status === "done",
-);
 ```
+
+`addGoal(type, target, year, userId)` saves one. `getAllGoals(userId)` gets that person's goals. `countDone(userId)` counts their `"done"` media by type, like `{ movie: 3 }`, and that is the progress.
+
+a finished goal is worth `target * 10` points.
+
+media has no finish date yet, so every done item counts, not just ones from that year.
 
 ## auth
 
-sign in with Google from the header. that uses Firebase Auth, not a password we store. `addMedia` refuses to save if there is no uid, and it writes `userId` on the media document. `getAllMedia(userId)` only returns that person's rows. goals still need the same `userId` when that page is built. Google has to be enabled under Firebase Authentication or the popup fails.
+sign in with Google from the header. that uses Firebase Auth, not a password we store. `addMedia` refuses to save if there is no uid, and it writes `userId` on the media document. `getAllMedia(userId)` only returns that person's rows. goals store `userId` the same way. Google has to be enabled under Firebase Authentication or the popup fails.

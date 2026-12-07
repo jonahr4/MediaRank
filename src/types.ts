@@ -24,6 +24,7 @@ export type MediaItem = {
 
 export type Goal = {
   id: string;
+  userId: string;
   // same type strings as MediaItem
   type: string;
   target: number;
