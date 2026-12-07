@@ -12,8 +12,6 @@ import { MediaItem } from "@/types";
 // call getAllMedia() from the page (server) and pass the array in as props.
 // show title, type, status, and rank. the rank number comes from the rank page.
 // planned dates belong on the calendar, goals belong on the goals page.
-// note: the page cannot read the firebase uid, so this component fetches
-// its own rows from /api/library after sign-in. that route calls getAllMedia.
 
 const Box = styled.section`
   width: 80vw;
@@ -92,8 +90,7 @@ const RankLine = styled.p`
   font-size: 14px;
 `;
 
-// status words are short on purpose: want means saved to do later,
-// doing means started, done means finished.
+// want means saved to do later, doing means started, done means finished.
 function statusText(type: string, status: string): string {
   if (status === "want") {
     if (type === "book") return "Want to read";
