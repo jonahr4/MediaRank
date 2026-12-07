@@ -98,16 +98,13 @@ const RankLine = styled.p`
 function statusText(type: string, status: string): string {
   if (status === "want") {
     if (type === "book") return "Want to read";
-    if (type === "game") return "Want to play";
     return "Want to watch";
   }
   if (status === "doing") {
     if (type === "book") return "Reading";
-    if (type === "game") return "Playing";
     return "Watching";
   }
   if (type === "book") return "Read";
-  if (type === "game") return "Played";
   return "Watched";
 }
 

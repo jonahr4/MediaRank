@@ -18,7 +18,7 @@ export default async function addGoal(
         return "Please Sign in first";
     }
 
-    if(type !== "movie" && type !== "tv" && type !== "book" && type !== "game") {
+    if(type !== "movie" && type !== "tv" && type !== "book") {
         return "Invalid Type"
     }
 

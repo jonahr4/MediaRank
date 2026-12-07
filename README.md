@@ -1,12 +1,12 @@
 # MediaRank
 
-a place to track movies, shows, books, and games.
+a place to track movies, shows, and books.
 
 ## pages
 
 - `/` discover. search and add something to the library
 - `/library` everything you saved, plus the rank
-- `/calendar` pick a day to watch, read, or play it
+- `/calendar` pick a day to watch or read it
 - `/goals` counts for the year, like 5 movies
 - `/rank` this or that, then the library can show the order
 
@@ -24,7 +24,7 @@ the pages do not call them yet, so the app still opens before the database is fi
 
 ## one media object
 
-a book, a game, a movie, and a tv show are the same object. `type` is just `"book"`, `"game"`, `"movie"`, or `"tv"`. rank, status, the poster string, and the planned day all work the same way. the shape is `MediaItem` in `src/types.ts`. mongo stores it in `mediarank.media`. `id` is the document `_id`, not a separate field.
+a book, a movie, and a tv show are the same object. `type` is just `"book"`, `"movie"`, or `"tv"`. rank, status, the poster string, and the planned day all work the same way. the shape is `MediaItem` in `src/types.ts`. mongo stores it in `mediarank.media`. `id` is the document `_id`, not a separate field.
 
 ```ts
 const item: MediaItem = {
@@ -66,13 +66,13 @@ const book: MediaItem = {
 
 ## discover search
 
-discover searches movies and shows through `/api/poster`, then you pick one and it is saved. a book or a game skips that and saves the title you typed, with an empty image.
+discover searches movies and shows through tmdb, and books through open library. click a poster to see the summary, then add it.
 
 ```ts
 const found: MediaItem = {
   id: "",
-  title: "The Last of Us",
-  type: "game",
+  title: "Dune",
+  type: "book",
   source: "",
   externalId: "",
   image: "",
@@ -86,7 +86,7 @@ const found: MediaItem = {
 
 ## poster / tmdb
 
-for a movie or a show, `/api/poster` calls tmdb and the add button stores that poster url on `image`. put `TMDB_API_KEY` in `.env.local` (a v3 key from themoviedb.org). books and games leave `image` empty. `source` is `"tmdb"` when the poster came from there, and `externalId` is that site's id.
+for a movie or a show, `/api/poster` calls tmdb and the add button stores that poster url on `image`. put `TMDB_API_KEY` in `.env.local` (a v3 key from themoviedb.org). book covers come from open library, so they do not need a key. `source` says where it came from, and `externalId` is that site's id.
 
 ```ts
 item.image = "https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg";
@@ -104,7 +104,7 @@ item.status = "doing";
 
 ## ranking
 
-the rank page compares two items and writes a number on `rank`. `0` means it has not been sorted. a smaller number sits higher in the library. a game and a movie can be ranked the same way.
+the rank page compares two items of the same type and writes a number on `rank`. `0` means it has not been sorted. a smaller number sits higher in the library. a book and a movie are ranked separately.
 
 ```ts
 item.rank = 1;

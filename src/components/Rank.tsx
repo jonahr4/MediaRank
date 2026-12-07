@@ -11,7 +11,7 @@ import { MediaItem } from "@/types";
 // owner: Christian
 // swipe ranking. pick a media type, then one unranked title at a time gets compared
 // against titles of that type that are already ranked. swipe right = you like the
-// card more, left = less. each type has its own 1..n ranking (movie #1, game #1, ...).
+// card more, left = less. each type has its own 1..n ranking (movie #1, book #1, ...).
 // it uses binary insertion, so each new title only needs a few swipes to find its spot.
 // after a title is placed, every ranked item gets renumbered 1..n and saved to mongo.
 // library reads that rank number (smaller = higher).
@@ -20,7 +20,6 @@ const TYPES = [
   { value: "movie", label: "Movies" },
   { value: "tv", label: "Shows" },
   { value: "book", label: "Books" },
-  { value: "game", label: "Games" },
 ];
 
 // how far the card has to be dragged before it counts as a swipe

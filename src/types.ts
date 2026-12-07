@@ -1,11 +1,11 @@
 // shared shapes
-// movies, shows, books, and games all go in MediaItem
+// movies, shows, and books all go in MediaItem
 // goals are separate because a goal is not a title
 
 export type MediaItem = {
   id: string;
   title: string;
-  // movie, tv, book, or game
+  // movie, tv, or book
   type: string;
   // where we found it. tmdb, or just typed in
   source: string;
