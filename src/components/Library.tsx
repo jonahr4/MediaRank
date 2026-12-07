@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import styled from "styled-components";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import getFirebaseApp from "@/lib/firebase";
@@ -12,6 +13,8 @@ import { MediaItem } from "@/types";
 // call getAllMedia() from the page (server) and pass the array in as props.
 // show title, type, status, and rank. the rank number comes from the rank page.
 // planned dates belong on the calendar, goals belong on the goals page.
+// status + rank wiring (Nawaf): filter by status, only done items show a rank,
+// and the list reloads after a status change or delete so rank numbers stay right.
 
 const Box = styled.section`
   width: 90%;
@@ -94,6 +97,33 @@ const RankLine = styled.p`
   font-size: 14px;
 `;
 
+const Filters = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+`;
+
+const FilterButton = styled.button<{ $on: boolean }>`
+  background-color: ${(p) => (p.$on ? "#5a6fa8" : "white")};
+  color: ${(p) => (p.$on ? "white" : "#5a6fa8")};
+  border: 1px solid #5a6fa8;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+`;
+
+const RankLink = styled(Link)`
+  color: #5a6fa8;
+`;
+
+const FILTERS = [
+  { value: "all", label: "All" },
+  { value: "want", label: "Want" },
+  { value: "doing", label: "In progress" },
+  { value: "done", label: "Done" },
+];
+
 // want means saved to do later, doing means started, done means finished.
 function statusText(type: string, status: string): string {
   if (status === "want") {
@@ -116,6 +146,7 @@ export default function Library() {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [note, setNote] = useState("");
   const [confirmingId, setConfirmingId] = useState("");
+  const [filter, setFilter] = useState("all");
 
   useEffect(() => {
     const auth = getAuth(getFirebaseApp());
@@ -130,11 +161,10 @@ export default function Library() {
     });
   }, []);
 
-  useEffect(() => {
-    if (uid === "") {
-      return;
-    }
-    fetch("/api/library?userId=" + uid)
+  // gets the list from the server. used on sign-in and after a change,
+  // because a status change or delete can renumber other items' ranks.
+  function load(userId: string) {
+    fetch("/api/library?userId=" + encodeURIComponent(userId))
       .then((res) => res.json())
       .then((data) => {
         if (data.error) {
@@ -147,6 +177,13 @@ export default function Library() {
       .catch(() => {
         setNote("could not load library");
       });
+  }
+
+  useEffect(() => {
+    if (uid === "") {
+      return;
+    }
+    load(uid);
   }, [uid]);
 
   // sets one row's status, then updates it in the list.
@@ -172,6 +209,8 @@ export default function Library() {
           }
           return next;
         });
+        // ranks may have shifted on the server
+        load(uid);
       })
       .catch(() => {
         setNote("could not update item");
@@ -196,6 +235,8 @@ export default function Library() {
           }
           return next;
         });
+        // the ranks below it moved up one
+        load(uid);
       })
       .catch(() => {
         setNote("could not delete item");
@@ -217,7 +258,14 @@ export default function Library() {
   });
 
   // hide the old list after sign-out. the fetch effect reloads it on sign-in.
-  const shown = uid === "" ? [] : sorted;
+  const filtered =
+    filter === "all" ? sorted : sorted.filter((item) => item.status === filter);
+  const shown = uid === "" ? [] : filtered;
+
+  function countOf(value: string): number {
+    if (value === "all") return items.length;
+    return items.filter((item) => item.status === value).length;
+  }
 
   return (
     <Box>
@@ -226,6 +274,23 @@ export default function Library() {
       {uid !== "" && note !== "" && <Line>{note}</Line>}
       {uid !== "" && note === "" && items.length === 0 && (
         <Line>nothing saved yet.</Line>
+      )}
+      {uid !== "" && items.length > 0 && (
+        <Filters>
+          {FILTERS.map((f) => (
+            <FilterButton
+              key={f.value}
+              type="button"
+              $on={filter === f.value}
+              onClick={() => setFilter(f.value)}
+            >
+              {f.label} ({countOf(f.value)})
+            </FilterButton>
+          ))}
+        </Filters>
+      )}
+      {uid !== "" && items.length > 0 && shown.length === 0 && (
+        <Line>nothing here yet.</Line>
       )}
       {shown.map((item) => (
         <Item key={item.id}>
@@ -252,7 +317,13 @@ export default function Library() {
               </StatusSelect>
             </Pills>
             <RankLine>
-              {item.rank === 0 ? "Not ranked yet" : "Rank " + item.rank}
+              {item.status !== "done" && "Finish it to rank it"}
+              {item.status === "done" && item.rank > 0 && "Rank #" + item.rank}
+              {item.status === "done" && item.rank === 0 && (
+                <>
+                  Not ranked yet. <RankLink href="/rank">Rank it</RankLink>
+                </>
+              )}
             </RankLine>
           </Content>
           <DeleteButton
