@@ -109,12 +109,14 @@ export default function Library() {
   const [uid, setUid] = useState("");
   const [items, setItems] = useState<MediaItem[]>([]);
   const [note, setNote] = useState("");
+  const [confirmingId, setConfirmingId] = useState("");
 
   useEffect(() => {
     const auth = getAuth(getFirebaseApp());
     return onAuthStateChanged(auth, (user) => {
       if (!user) {
         setUid("");
+        setConfirmingId("");
         return;
       }
       setUid(user.uid);
@@ -126,7 +128,7 @@ export default function Library() {
     if (uid === "") {
       return;
     }
-    fetch("/api/library?userId=" + encodeURIComponent(uid))
+    fetch("/api/library?userId=" + uid)
       .then((res) => res.json())
       .then((data) => {
         if (data.error) {
@@ -143,23 +145,22 @@ export default function Library() {
 
   // removes one row, then drops it from the list.
   function removeItem(id: string) {
-    if (!window.confirm("Delete this item from your library?")) {
-      return;
-    }
-    fetch(
-      "/api/library?id=" +
-        encodeURIComponent(id) +
-        "&userId=" +
-        encodeURIComponent(uid),
-      { method: "DELETE" },
-    )
+    fetch("/api/library?id=" + id + "&userId=" + uid, { method: "DELETE" })
       .then((res) => res.json())
       .then((data) => {
         if (data.error) {
           setNote(data.error);
           return;
         }
-        setItems((current) => current.filter((item) => item.id !== id));
+        setItems((current) => {
+          const next: MediaItem[] = [];
+          for (let i = 0; i < current.length; i++) {
+            if (current[i].id !== id) {
+              next.push(current[i]);
+            }
+          }
+          return next;
+        });
       })
       .catch(() => {
         setNote("could not delete item");
@@ -206,8 +207,18 @@ export default function Library() {
               {item.rank === 0 ? "Not ranked yet" : "Rank " + item.rank}
             </RankLine>
           </Content>
-          <DeleteButton type="button" onClick={() => removeItem(item.id)}>
-            Delete
+          <DeleteButton
+            type="button"
+            onClick={() => {
+              if (confirmingId === item.id) {
+                setConfirmingId("");
+                removeItem(item.id);
+              } else {
+                setConfirmingId(item.id);
+              }
+            }}
+          >
+            {confirmingId === item.id ? "Sure?" : "Delete"}
           </DeleteButton>
         </Item>
       ))}
