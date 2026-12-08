@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import styled from "styled-components";
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import addMedia from "@/lib/addMedia";
+import MediaDetail from "@/components/MediaDetail";
 import getFirebaseApp from "@/lib/firebase";
 
 // discover
@@ -22,10 +23,6 @@ type Detail = {
     externalId: string;
     title: string;
     image: string;
-    summary: string;
-    people: string;
-    peopleLabel: string;
-    rating: string;
 };
 
 type Saved = {
@@ -124,40 +121,6 @@ const PopText = styled.p`
     margin-bottom: 14px;
 `;
 
-const DetailCard = styled.div`
-    width: 90%;
-    max-width: 560px;
-    max-height: 80vh;
-    overflow-y: auto;
-    background-color: white;
-    border-radius: 18px;
-    padding: 16px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-`;
-
-const DetailPoster = styled.img`
-    width: 140px;
-    height: 210px;
-    object-fit: cover;
-    border-radius: 12px;
-    background-color: #d5dbe8;
-`;
-
-const DetailText = styled.div`
-    flex: 1;
-    min-width: 200px;
-`;
-
-const Label = styled.p`
-    margin-top: 10px;
-    font-size: 12px;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    color: #5a6fa8;
-`;
-
 const Strip = styled.div`
     display: flex;
     gap: 14px;
@@ -233,7 +196,7 @@ function MediaRow({
                         type="button"
                         onClick={() => onOpen(hit, mediaType)}
                     >
-                        <Poster src={hit.image} alt={hit.title} />
+                        {hit.image !== "" && <Poster src={hit.image} alt={hit.title} />}
                         <PosterName>{hit.title}</PosterName>
                     </PosterButton>
                 )}
@@ -299,34 +262,7 @@ export default function Discover() {
             externalId: hit.externalId,
             title: hit.title,
             image: hit.image,
-            summary: "loading...",
-            people: "",
-            peopleLabel: "",
-            rating: "",
         });
-        fetch("/api/details?type=" + mediaType + "&id=" + encodeURIComponent(hit.externalId))
-            .then((res) => res.json())
-            .then((data) => {
-                if (data.error || !data.detail) {
-                    setNote(data.error || "could not load info");
-                    setDetail(null);
-                    return;
-                }
-                setDetail({
-                    type: mediaType,
-                    externalId: hit.externalId,
-                    title: data.detail.title || hit.title,
-                    image: data.detail.image || hit.image,
-                    summary: data.detail.summary,
-                    people: data.detail.people,
-                    peopleLabel: data.detail.peopleLabel,
-                    rating: data.detail.rating,
-                });
-            })
-            .catch(() => {
-                setNote("could not load info");
-                setDetail(null);
-            });
     }
 
     function addCurrent() {
@@ -411,7 +347,7 @@ export default function Discover() {
                                 type="button"
                                 onClick={() => openInfo(hit, type)}
                             >
-                                <Poster src={hit.image} alt={hit.title} />
+                                {hit.image !== "" && <Poster src={hit.image} alt={hit.title} />}
                                 <PosterName>{hit.title}</PosterName>
                             </PosterButton>
                         )}
@@ -442,37 +378,28 @@ export default function Discover() {
             />
 
             {detail && (
-                <Shade onClick={() => setDetail(null)}>
-                    <DetailCard onClick={(event) => event.stopPropagation()}>
-                        {detail.image !== "" && <DetailPoster src={detail.image} alt={detail.title} />}
-                        <DetailText>
-                            <h2>{detail.title}</h2>
-                            {detail.rating !== "" && <p>Rating {detail.rating}</p>}
-                            {detail.people !== "" && (
-                                <>
-                                    <Label>{detail.peopleLabel}</Label>
-                                    <p>{detail.people}</p>
-                                </>
-                            )}
-                            <Label>Summary</Label>
-                            <p>{detail.summary}</p>
-                            {currentSaved ? (
-                                <>
-                                    <Note>On your list</Note>
-                                    <p>
-                                        {currentSaved.rank === 0
-                                            ? "Not ranked yet"
-                                            : "Rank " + currentSaved.rank}
-                                    </p>
-                                </>
-                            ) : (
-                                <Button type="button" onClick={addCurrent}>
-                                    Add to list
-                                </Button>
-                            )}
-                        </DetailText>
-                    </DetailCard>
-                </Shade>
+                <MediaDetail
+                    type={detail.type}
+                    externalId={detail.externalId}
+                    title={detail.title}
+                    image={detail.image}
+                    onClose={() => setDetail(null)}
+                >
+                    {currentSaved ? (
+                        <>
+                            <Note>On your list</Note>
+                            <p>
+                                {currentSaved.rank === 0
+                                    ? "Not ranked yet"
+                                    : "Rank " + currentSaved.rank}
+                            </p>
+                        </>
+                    ) : (
+                        <Button type="button" onClick={addCurrent}>
+                            Add to list
+                        </Button>
+                    )}
+                </MediaDetail>
             )}
 
             {needSignIn && (

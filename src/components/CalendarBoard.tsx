@@ -5,12 +5,14 @@ import styled from "styled-components";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import getFirebaseApp from "@/lib/firebase";
 import setPlannedDate from "@/lib/setPlannedDate";
+import MediaDetail from "@/components/MediaDetail";
 import { MediaItem } from "@/types";
 
 // calendar
 // owner: Christian
 // month grid made of plain divs. click a day to see what is planned on it,
 // then pick something from the library to plan it for that day.
+// click a planned item to open the same info box as discover and mark it watched.
 // saves MediaItem.plannedDate as yyyy-mm-dd ("" = no day).
 
 const MONTHS = [
@@ -98,6 +100,7 @@ const Chip = styled.span`
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    cursor: pointer;
 `;
 
 const More = styled.span`
@@ -122,6 +125,7 @@ const Item = styled.div`
     background-color: white;
     border: 1px solid #c5cfe8;
     border-radius: 10px;
+    cursor: pointer;
 `;
 
 const Thumb = styled.img`
@@ -203,6 +207,7 @@ export default function CalendarBoard() {
     const [month, setMonth] = useState(now.getMonth());
     const [selected, setSelected] = useState(todayKey());
     const [pickId, setPickId] = useState("");
+    const [openItem, setOpenItem] = useState<MediaItem | null>(null);
 
     useEffect(() => {
         const auth = getAuth(getFirebaseApp());
@@ -210,6 +215,7 @@ export default function CalendarBoard() {
             if (!user) {
                 setUid("");
                 setItems([]);
+                setOpenItem(null);
                 return;
             }
             setNote("loading...");
@@ -248,6 +254,33 @@ export default function CalendarBoard() {
                 );
             })
             .catch(() => setNote("could not save that day"));
+    }
+
+    // same status the library dropdown uses. done means watched or read.
+    function markDone(item: MediaItem) {
+        fetch(
+            "/api/library?id=" +
+                encodeURIComponent(item.id) +
+                "&userId=" +
+                encodeURIComponent(uid) +
+                "&status=done",
+            { method: "PATCH" },
+        )
+            .then((res) => res.json())
+            .then((data) => {
+                if (data.error) {
+                    setNote(data.error);
+                    return;
+                }
+                setNote("");
+                setItems((cur) =>
+                    cur.map((it) => (it.id === item.id ? { ...it, status: "done" } : it)),
+                );
+                setOpenItem((cur) =>
+                    cur && cur.id === item.id ? { ...cur, status: "done" } : cur,
+                );
+            })
+            .catch(() => setNote("could not update that item"));
     }
 
     function moveMonth(step: number) {
@@ -302,7 +335,15 @@ export default function CalendarBoard() {
             >
                 <DayNum $today={key === today}>{day}</DayNum>
                 {planned.slice(0, 2).map((it) => (
-                    <Chip key={it.id} title={it.title}>
+                    <Chip
+                        key={it.id}
+                        title={it.title}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            setSelected(key);
+                            setOpenItem(it);
+                        }}
+                    >
                         {it.title}
                     </Chip>
                 ))}
@@ -359,7 +400,7 @@ export default function CalendarBoard() {
                 <strong>{prettyDate(selected)}</strong>
                 {onSelected.length === 0 && <Line>nothing planned for this day.</Line>}
                 {onSelected.map((it) => (
-                    <Item key={it.id}>
+                    <Item key={it.id} onClick={() => setOpenItem(it)}>
                         {it.image !== "" ? <Thumb src={it.image} alt={it.title} /> : <Blank />}
                         <Grow>
                             <div>
@@ -367,7 +408,13 @@ export default function CalendarBoard() {
                             </div>
                             <div style={{ fontSize: 13, color: "#3e4d73" }}>{it.type}</div>
                         </Grow>
-                        <Pill type="button" onClick={() => plan(it.id, "")}>
+                        <Pill
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                plan(it.id, "");
+                            }}
+                        >
                             Remove
                         </Pill>
                     </Item>
@@ -404,6 +451,27 @@ export default function CalendarBoard() {
                     </AddRow>
                 )}
             </Panel>
+
+            {openItem && (
+                <MediaDetail
+                    type={openItem.type}
+                    externalId={openItem.externalId}
+                    title={openItem.title}
+                    image={openItem.image}
+                    onClose={() => setOpenItem(null)}
+                >
+                    {openItem.status === "done" ? (
+                        <Line>{openItem.type === "book" ? "Read" : "Watched"}</Line>
+                    ) : (
+                        <Button type="button" onClick={() => markDone(openItem)}>
+                            {openItem.type === "book" ? "Mark as read" : "Mark as watched"}
+                        </Button>
+                    )}
+                    <Line>
+                        {openItem.rank === 0 ? "Not ranked yet" : "Rank " + openItem.rank}
+                    </Line>
+                </MediaDetail>
+            )}
         </Box>
     );
 }
