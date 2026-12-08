@@ -22,7 +22,7 @@ export default async function searchBooks(title: string): Promise<PosterHit[]> {
     hits.push({
       title: row.title,
       externalId: String(row.key).replace("/works/", ""),
-      image: "https://covers.openlibrary.org/b/id/" + row.cover_i + "-M.jpg",
+      image: "https://covers.openlibrary.org/b/id/" + row.cover_i + "-M.jpg?default=false",
     });
   }
 

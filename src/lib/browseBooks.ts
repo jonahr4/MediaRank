@@ -1,7 +1,7 @@
 import type { PosterHit } from "@/lib/searchPoster";
 
 function cover(id: number): string {
-  return "https://covers.openlibrary.org/b/id/" + id + "-M.jpg";
+  return "https://covers.openlibrary.org/b/id/" + id + "-M.jpg?default=false";
 }
 
 // a shelf of fiction covers. no api key

@@ -141,8 +141,15 @@ const Poster = styled.img`
     width: 140px;
     height: 210px;
     object-fit: cover;
+    display: block;
+`;
+
+const Frame = styled.div`
+    width: 140px;
+    height: 210px;
     border-radius: 16px;
     background-color: #d5dbe8;
+    overflow: hidden;
 `;
 
 const PosterName = styled.p`
@@ -150,6 +157,19 @@ const PosterName = styled.p`
     font-size: 14px;
     width: 140px;
 `;
+
+// gray box stays put while the cover file is still downloading
+function Cover({ src, alt }: { src: string; alt: string }) {
+    const [hide, setHide] = useState(false);
+
+    return (
+        <Frame>
+            {src !== "" && !hide && (
+                <Poster src={src} alt={alt} onError={() => setHide(true)} />
+            )}
+        </Frame>
+    );
+}
 
 function sourceFor(type: string): string {
     if (type === "book") {
@@ -196,7 +216,7 @@ function MediaRow({
                         type="button"
                         onClick={() => onOpen(hit, mediaType)}
                     >
-                        {hit.image !== "" && <Poster src={hit.image} alt={hit.title} />}
+                        <Cover src={hit.image} alt={hit.title} />
                         <PosterName>{hit.title}</PosterName>
                     </PosterButton>
                 )}
@@ -295,19 +315,21 @@ export default function Discover() {
             <SearchCard
                 onSubmit={(event) => {
                     event.preventDefault();
-                    setNote("");
-                    setHits([]);
+                    setNote("searching...");
                     fetch("/api/poster?title=" + encodeURIComponent(query.trim()) + "&type=" + type)
                         .then((res) => res.json())
                         .then((data) => {
                             if (data.error) {
                                 setNote(data.error);
+                                setHits([]);
                                 return;
                             }
                             if (!data.results || data.results.length === 0) {
                                 setNote("nothing found");
+                                setHits([]);
                                 return;
                             }
+                            setNote("");
                             setHits(data.results);
                         })
                         .catch(() => setNote("search failed"));
@@ -347,7 +369,7 @@ export default function Discover() {
                                 type="button"
                                 onClick={() => openInfo(hit, type)}
                             >
-                                {hit.image !== "" && <Poster src={hit.image} alt={hit.title} />}
+                                <Cover src={hit.image} alt={hit.title} />
                                 <PosterName>{hit.title}</PosterName>
                             </PosterButton>
                         )}

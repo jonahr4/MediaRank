@@ -100,7 +100,7 @@ async function bookDetail(id: string): Promise<MediaDetail> {
 
   return {
     title: info.title || "",
-    image: coverId ? "https://covers.openlibrary.org/b/id/" + coverId + "-M.jpg" : "",
+    image: coverId ? "https://covers.openlibrary.org/b/id/" + coverId + "-M.jpg?default=false" : "",
     summary: summary,
     people: names.join(", "),
     peopleLabel: "Authors",
